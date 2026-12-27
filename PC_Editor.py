@@ -615,36 +615,34 @@ DEFAULT_LANGUAGES = {
 }
 
 def load_languages():
+    result = json.loads(json.dumps(DEFAULT_LANGUAGES))
+    need_write = not os.path.exists(LANG_FILE)
+
     if os.path.exists(LANG_FILE):
         try:
             with open(LANG_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict) and data:
-                    return data
+                disk_data = json.load(f)
+            if isinstance(disk_data, dict):
+                # Сохраняем пользовательские дополнительные языки (кроме встроенных ru/en, которые обновляются с версией)
+                for code, lang_obj in disk_data.items():
+                    if code not in result and isinstance(lang_obj, dict):
+                        result[code] = lang_obj
+                # Если на диске встроенные ru/en устарели — пересохраняем актуальный languages.json
+                for built_in in DEFAULT_LANGUAGES:
+                    if disk_data.get(built_in) != DEFAULT_LANGUAGES[built_in]:
+                        need_write = True
+                        break
         except Exception as e:
             print(f"Ошибка загрузки languages.json: {e}")
+            need_write = True
 
-    bundled_lang = get_resource_path("languages.json")
-    if os.path.exists(bundled_lang) and bundled_lang != os.path.abspath(LANG_FILE):
+    if need_write:
         try:
-            with open(bundled_lang, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict) and data:
-                    try:
-                        with open(LANG_FILE, "w", encoding="utf-8") as out_f:
-                            json.dump(data, out_f, ensure_ascii=False, indent=2)
-                    except Exception:
-                        pass
-                    return data
+            with open(LANG_FILE, "w", encoding="utf-8") as f:
+                json.dump(result, f, ensure_ascii=False, indent=2)
         except Exception:
             pass
-
-    try:
-        with open(LANG_FILE, "w", encoding="utf-8") as f:
-            json.dump(DEFAULT_LANGUAGES, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
-    return DEFAULT_LANGUAGES.copy()
+    return result.copy()
 
 ALL_LANGUAGES = load_languages()
 
@@ -4915,6 +4913,7 @@ class DashboardEditor(QMainWindow):
         self.lbl_w.setFixedWidth(150)
         custom_row.addWidget(self.lbl_w)
         self.spin_w = QSpinBox()
+        self.spin_w.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
         self.spin_w.setRange(240, 4096)
         self.spin_w.setValue(APP_CONFIG["screen_w"])
         custom_row.addWidget(self.spin_w)
@@ -4923,6 +4922,7 @@ class DashboardEditor(QMainWindow):
         self.lbl_h = QLabel(tr("lbl_height"))
         custom_row.addWidget(self.lbl_h)
         self.spin_h = QSpinBox()
+        self.spin_h.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
         self.spin_h.setRange(240, 4096)
         self.spin_h.setValue(APP_CONFIG["screen_h"])
         custom_row.addWidget(self.spin_h)
@@ -5883,6 +5883,7 @@ if __name__ == '__main__':
     threading.Thread(target=start_ws_server, daemon=True).start()
     
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
     app.setQuitOnLastWindowClosed(False)
     
     app_manager = AppManager(app)
