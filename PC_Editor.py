@@ -15,6 +15,11 @@ import qrcode
 import subprocess
 import struct
 import zlib
+import re
+import shlex
+import webbrowser
+
+GITHUB_URL = "https://github.com/Pyazi/Cult-Altar-Dashboard"
 
 IS_WINDOWS = sys.platform == "win32"
 IS_LINUX = sys.platform.startswith("linux")
@@ -32,9 +37,11 @@ from PyQt6.QtWidgets import (QApplication, QMainWindow, QGraphicsScene,
                              QPushButton, QVBoxLayout, QHBoxLayout, QWidget, 
                              QMessageBox, QLabel, QFileDialog, QInputDialog, 
                              QTabWidget, QCheckBox, QComboBox, QSpinBox, 
-                             QGroupBox, QDialog, QMenu, QSystemTrayIcon)
+                             QGroupBox, QDialog, QMenu, QSystemTrayIcon, QScrollArea,
+                             QStackedWidget, QFrame, QColorDialog, QLineEdit)
 from PyQt6.QtCore import Qt, QPointF, QTimer
-from PyQt6.QtGui import QFont, QPen, QColor, QBrush, QPixmap, QMovie, QIcon, QAction
+from PyQt6.QtGui import (QFont, QPen, QColor, QBrush, QPixmap, QMovie, QIcon,
+                         QAction, QPainterPath, QPainter, QKeySequence, QShortcut)
 
 # Определяем пути для режима .exe (PyInstaller) и обычного .py
 if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
@@ -86,92 +93,122 @@ DEFAULT_LANGUAGES = {
     "ru": {
         "name": "Русский",
         "pc": {
-            "app_title": "Алтарь Управления",
-            "tab_altar": "🕯️ Алтарь",
-            "tab_omens": "🔔 Знамения",
-            "tab_settings": "⚙️ Настройки",
-            "btn_deploy": "🔥 Провести ритуал (На экран)",
-            "btn_about": "📜 О проекте",
-            "btn_save_preset": "💾 Сохранить пресет",
-            "btn_load_preset": "📂 Загрузить",
-            "btn_del_selected": "🗑️ Удалить выбранный",
-            "btn_clear_canvas": "💀 Очистить холст",
-            "w_clock": "👑 Время",
-            "w_cpu": "🗡️ CPU",
-            "w_ram": "👁️ RAM",
-            "w_disk": "💎 Диск C:",
+            "app_title": "Altar Dashboard",
+            "tab_altar": "Конструктор",
+            "tab_omens": "Уведомления",
+            "tab_settings": "Настройки",
+            "btn_deploy": "Применить на экран",
+            "btn_about": "О проекте",
+            "btn_save_preset": "Сохранить",
+            "btn_load_preset": "Загрузить",
+            "btn_del_selected": "Удалить",
+            "btn_clear_canvas": "Очистить",
+            "lbl_add_widgets": "✦ ДОБАВИТЬ ВИДЖЕТ",
+            "w_clock": "♛ Время",
+            "w_cpu": "🗡 CPU",
+            "w_ram": "👁 RAM",
+            "w_disk": "💎 Диск",
             "w_uptime": "⏳ Аптайм",
+            "w_battery": "🔋 Батарея",
+            "w_temp": "🌡 Темп.",
+            "w_network": "🌐 Сеть",
             "w_spotify": "🎵 Spotify",
             "w_volume": "🔊 Громкость",
-            "w_launcher": "🔮 Призыв",
-            "w_image": "🖼️ Декор",
-            "sec_theme": "Тема оформления (Theme)",
-            "sec_lang": "Язык интерфейса (Language)",
-            "sec_canvas": "Размер холста под ваше устройство",
-            "sec_net": "Сетевой адрес для подключения смартфона (IP)",
-            "sec_autostart": "Автозапуск вместе с Windows",
-            "sec_pin": "Безопасность подключения",
-            "lbl_profile": "Готовый профиль:",
-            "lbl_width": "Ширина (px):",
-            "lbl_height": "Высота (px):",
-            "btn_apply_res": "Применить размер",
+            "w_launcher": "🔮 Ярлык",
+            "w_image": "🖼 Картинка",
+            "w_omen": "🔔 Уведомление",
+            "sec_appearance": "✦ ОФОРМЛЕНИЕ",
+            "sec_ui_mode": "Тема приложения",
+            "ui_dark": "Тёмная",
+            "ui_light": "Светлая",
+            "sec_theme": "Тема смартфона",
+            "sec_font": "Шрифт виджетов",
+            "font_auto": "По теме (Авто)",
+            "font_sans": "Чистый модерн (Sans)",
+            "font_serif": "Классика с засечками (Serif)",
+            "font_mono": "Цифровой терминал (Mono)",
+            "font_display": "Узкий постер (Impact)",
+            "font_iphone_bold": "Жирный округлый (iOS Bold)",
+            "font_ultra_bold": "Сверхжирный заглавный (Black)",
+            "font_smooth": "Мягкий широкий (Verdana)",
+            "font_thin": "Тонкий минимал (Ultra Light)",
+            "font_elegant": "Элегантный курсив (Italic)",
+            "font_minecraft": "Minecraft (Пиксельный)",
+            "sec_lang": "Язык",
+            "sec_canvas": "✦ ЭКРАН СМАРТФОНА",
+            "sec_net": "✦ СЕТЬ И ДОСТУП",
+            "sec_system": "✦ СИСТЕМА",
+            "sec_autostart": "Автозапуск с Windows",
+            "sec_pin": "PIN-код",
+            "lbl_profile": "Профиль:",
+            "lbl_width": "Ширина:",
+            "lbl_height": "Высота:",
+            "btn_apply_res": "Применить",
+            "lbl_dimmer": "Ночной режим:",
+            "dimmer_100": "100% (Обычная яркость)",
+            "dimmer_75": "75% (Мягкий свет)",
+            "dimmer_50": "50% (Вечер)",
+            "dimmer_25": "25% (Ночь)",
+            "chk_oled_shift": "OLED: Сдвиг пикселей (от выгорания)",
+            "chk_oled_black": "OLED: Чистый чёрный фон (#000)",
             "lbl_adapter": "Сетевой адаптер:",
-            "lbl_adapter_hint": "💡 Выберите адаптер той же Wi-Fi/Ethernet сети, к которой подключен смартфон.",
-            "btn_refresh": "🔄 Обновить",
-            "autostart_lbl": "Запускать сервер в фоне при включении ПК (через pythonw.exe):",
-            "autostart_on": "✅ В автозапуске (Убрать)",
-            "autostart_off": "➕ Добавить в автозапуск",
-            "sec_autostart_linux": "Автозапуск в Linux / SteamOS (systemd)",
-            "autostart_linux_lbl": "Запускать сервер в фоне при входе в систему (через systemd --user):",
-            "autostart_linux_on": "✅ Служба systemd активна (Отключить)",
-            "autostart_linux_off": "➕ Включить службу systemd",
-            "sec_steam": "Игровой режим Steam (Steam Deck / Desktop)",
-            "steam_lbl": "Добавить Алтарь в библиотеку сторонних игр Steam для запуска в Gaming Mode:",
-            "btn_add_to_steam": "🎮 Добавить в игровой режим Steam",
-            "steam_added_title": "Steam Deck / Steam",
-            "steam_added_text": "Алтарь успешно добавлен в Steam (shortcuts.vdf)!\nПерезапустите Steam, чтобы увидеть его в библиотеке.",
+            "lbl_adapter_hint": "Выберите сеть Wi-Fi/Ethernet, к которой подключён смартфон.",
+            "btn_refresh": "Обновить",
+            "autostart_lbl": "Запускать сервер в фоне при старте ПК:",
+            "autostart_on": "В автозапуске (Убрать)",
+            "autostart_off": "Добавить в автозапуск",
+            "sec_autostart_linux": "Автозапуск Linux (systemd)",
+            "autostart_linux_lbl": "Запускать сервер в фоне при входе (systemd):",
+            "autostart_linux_on": "Служба активна (Отключить)",
+            "autostart_linux_off": "Включить службу",
+            "sec_steam": "Игровой режим Steam",
+            "steam_lbl": "Добавить приложение в Steam для запуска из Gaming Mode:",
+            "btn_add_to_steam": "🎮 Добавить в Steam",
+            "steam_added_title": "Steam",
+            "steam_added_text": "Приложение добавлено в Steam (shortcuts.vdf).\nПерезапустите Steam, чтобы оно появилось в библиотеке.",
             "steam_not_found_title": "Steam не найден",
-            "steam_not_found_text": "Не удалось обнаружить папку userdata Steam.\nУбедитесь, что Steam хотя бы раз запускался на этом устройстве.",
-            "omens_status_linux": "✅ Перехватчик уведомлений Linux (D-Bus) готов к работе.",
-            "pin_current": "Текущий постоянный PIN-код:  ",
-            "btn_regen_pin": "🔄 Сгенерировать новый PIN",
-            "qr_title": "📱 Быстрое подключение",
-            "qr_header": "♛ ВРАТА АЛТАРЯ ♛",
+            "steam_not_found_text": "Не удалось найти папку userdata Steam.\nУбедитесь, что Steam запускался на этом устройстве.",
+            "omens_status_linux": "✅ Перехват уведомлений Linux (D-Bus) активен.",
+            "pin_current": "Постоянный PIN-код:",
+            "btn_regen_pin": "Сменить PIN",
+            "btn_github": "GitHub",
+            "qr_title": "Быстрое подключение",
+            "qr_header": "Быстрое подключение",
             "qr_sub": "Наведите камеру смартфона для автовхода:",
-            "qr_manual": "Или для старых телефонов (Android 4-6):",
-            "btn_copy_link": "📋 Скопировать ссылку",
-            "btn_copied": "✅ Скопировано!",
+            "qr_manual": "Ручной ввод (для старых устройств)",
+            "btn_copy_link": "Скопировать ссылку",
+            "btn_copied": "Скопировано!",
             "btn_close": "Закрыть",
-            "tray_open": "🕯️ Открыть редактор",
-            "tray_close": "💀 Закрыть полностью",
-            "tray_qr": "📱 Показать QR-код",
-            "tray_bubble_title": "Алтарь свёрнут в трей",
-            "tray_bubble_text": "Сервер и ритуал продолжают работать в фоне.\nКликните по иконке, чтобы снова открыть редактор.",
-            "ritual_complete_title": "Ритуал завершен",
-            "ritual_complete_text": "Панель обновлена на экране смартфона!",
-            "canvas_updated_title": "Размер обновлен",
-            "canvas_updated_text": "Холст изменен на {w}×{h}.\nНажмите «Провести ритуал», чтобы обновить телефон.",
+            "tray_open": "Открыть редактор",
+            "tray_close": "Выйти полностью",
+            "tray_qr": "Показать QR-код",
+            "tray_bubble_title": "Свёрнуто в трей",
+            "tray_bubble_text": "Сервер продолжает работать в фоне.\nНажмите на иконку, чтобы открыть редактор.",
+            "ritual_complete_title": "Готово",
+            "ritual_complete_text": "Панель обновлена на экране смартфона.",
+            "canvas_updated_title": "Размер обновлён",
+            "canvas_updated_text": "Холст изменён на {w}×{h}.\nНажмите «Применить на экран», чтобы обновить телефон.",
             "preset_saved_title": "Сохранено",
-            "preset_saved_text": "Раскладка сохранена в {file}!",
+            "preset_saved_text": "Раскладка сохранена в {file}.",
             "preset_loaded_title": "Загружено",
-            "preset_loaded_text": "Пресет успешно восстановлен!",
+            "preset_loaded_text": "Раскладка восстановлена.",
             "preset_empty_title": "Пусто",
-            "preset_empty_text": "Файл сохранения еще не создан.",
-            "pin_copied": "📋 Скопировано!",
-            "launcher_dialog_title": "Название ритуала",
-            "launcher_dialog_text": "Текст на кнопке смартфона:",
-            "about_title": "О проекте — Алтарь Управления",
-            "about_heading": "♛ АЛТАРЬ УПРАВЛЕНИЯ ♛",
-            "about_text": "Привет! Меня зовут <b>Семен</b>. Мне нравится игра <i>Cult of the Lamb</i> и обожаю мастерить что-то интересное своими руками.<br><br>Всё началось с того, что у меня без дела лежал старый смартфон — выкинуть жалко, а применить некуда. Готовые программы для вывода виджетов с ПК оказались либо платными, либо некрасивыми, либо вообще отказывались работать на старом Android.<br><br>Тогда я позвал в напарники нейросеть <b>Gemini</b>, и мы собрали этот проект как настоящая команда: с меня — задумка, тесты и сборка, с ИИ — код и технические идеи. Я не программист, но очень рад, что мы живём во время, когда можно с нуля создать что-то своё и поделиться этим с такими же энтузиастами.<br><br><span style='color: #e6b800;'>Нашли баг или есть идея, как улучшить алтарь?</span><br>Напишите мне на почту: <b>pyazi.game@gmail.com</b>",
-            "about_close": "Закрыть свиток",
-            "omens_info": "Выберите приложения, чьи уведомления будут вызывать всплывающий значок поверх виджетов.\nТекст сообщений НЕ читается и НЕ передается — отображается только пульсирующая иконка на 5 секунд.\nПоложение и размер значка настраиваются перетаскиванием золотой рамки «🔔» на вкладке «Алтарь».",
-            "omens_status_ok": "✅ Системный перехватчик Windows готов к работе.",
-            "omens_status_no_winrt": "⚠️ Пакеты winrt не установлены (установите через pip для перехвата из Windows).",
-            "omens_group": "Активные знамения",
-            "omen_tg": "✈️ Telegram (значок самолетика)",
-            "omen_dc": "🎮 Discord (значок культа связи)",
-            "omen_st": "⚙️ Steam (значок гильдии)",
-            "btn_test_omen": "🧪 Тест на экране",
+            "preset_empty_text": "Файл сохранения ещё не создан.",
+            "pin_copied": "Скопировано!",
+            "launcher_dialog_title": "Новый ярлык",
+            "launcher_dialog_text": "Название кнопки на смартфоне:",
+            "about_title": "О проекте — Altar Dashboard",
+            "about_heading": "Altar Dashboard",
+            "about_text": "Привет! Меня зовут <b>Семён</b>. Всё началось с желания дать вторую жизнь старому смартфону и сделать из него лёгкий сенсорный монитор ПК и Steam Deck.<br><br>Проект создан совместно с ИИ <b>Gemini</b>: я отвечаю за идею, дизайн и тесты на реальных устройствах, а ИИ помогает с кодом. Приложение полностью бесплатное, работает по локальной Wi-Fi сети без установки программ на телефон.<br><br>Нашли баг или есть идея? Напишите на почту: <b>pyazi.game@gmail.com</b>",
+            "about_close": "Закрыть",
+            "omens_info": "Выберите приложения для показа всплывающей иконки на экране. Текст сообщений не читается и не передаётся. Положение и размер иконки настраиваются виджетом «+ Уведомление» в Конструкторе.",
+            "omens_status_ok": "✅ Перехват уведомлений Windows активен.",
+            "omens_status_no_winrt": "ℹ️ В тестовом запуске без winrt перехват отключён (в готовом .exe он уже встроен).",
+            "omens_group": "✦ ПРИЛОЖЕНИЯ",
+            "omen_tg": "Telegram",
+            "omen_dc": "Discord",
+            "omen_st": "Steam",
+            "btn_test_omen": "Тест",
             "omen_no_connection": "Сначала подключите смартфон к серверу!",
             "delete_anchor_warning": "Якорь уведомлений нельзя удалить с холста — его можно скрыть, сняв галочки на вкладке «🔔 Знамения».",
             "delete_selected_prompt": "Кликните по нужному виджету на холсте, чтобы выделить его, а затем нажмите «Удалить выбранный» или клавишу Delete.",
@@ -183,11 +220,35 @@ DEFAULT_LANGUAGES = {
             "refresh_ip_tooltip": "Пересканировать сетевые адаптеры",
             "ip_primary": "Основной",
             "ip_virtual": "Виртуальный",
-            "profile_phone_h": "Смартфон Горизонтально (640 × 360)",
+            "profile_phone_h": "Смартфон 16:9 (640 × 360)",
             "profile_phone_v": "Смартфон Вертикально (360 × 640)",
-            "profile_phone_wide": "Широкий смартфон (800 × 360)",
-            "profile_tablet_h": "Планшет Горизонтально (1024 × 600)",
-            "profile_tablet_v": "Планшет Вертикально (600 × 1024)"
+            "profile_phone_modern": "Современный смартфон 19.5:9 / iPhone (780 × 360)",
+            "profile_phone_wide": "Широкий смартфон 20:9 (800 × 360)",
+            "profile_tablet_h": "Планшет 17:10 (1024 × 600)",
+            "profile_tablet_v": "Планшет Вертикально (600 × 1024)",
+            "lbl_orientation": "Ориентация:",
+            "orient_h": "Горизонтально",
+            "orient_v": "Вертикально",
+            "clients_connected": "Подключено",
+            "clients_waiting": "Ожидание телефона",
+            "lbl_page": "Страница:",
+            "btn_guide": "Инструкция",
+            "onb_window_title": "Добро пожаловать — Altar Dashboard",
+            "onb_skip": "Пропустить",
+            "onb_prev": "← Назад",
+            "onb_next": "Далее →",
+            "onb_done": "🔥 Начать работу",
+            "onb_step_fmt": "Шаг {cur} из {total}",
+            "onb_s1_title": "Быстрое подключение смартфона",
+            "onb_s1_desc": "Подключите смартфон к тому же Wi-Fi, что и ПК, затем нажмите <b>📱 QR</b> в левой панели.<br>Наведите камеру телефона на QR-код для мгновенного входа — или введите адрес и <b>PIN</b> вручную в браузере старого Android/iOS.",
+            "onb_s2_title": "Конструктор, страницы и горячие клавиши",
+            "onb_s2_desc": "Добавляйте виджеты сверху, перетаскивайте их с примагничиванием и растягивайте за жёлтый уголок.<br>Используйте до <b>3 страниц</b> (на телефоне листаются свайпом), отмену <b>Ctrl+Z</b>, дублирование <b>Ctrl+D</b> и жмите <b>🔥 Применить на экран</b> — раскладка сохранится и сразу появится на телефоне.",
+            "onb_s3_title": "Настройка каждого виджета (ПКМ)",
+            "onb_s3_desc": "Нажмите <b>правой кнопкой мыши</b> по любому виджету на холсте, чтобы открыть его настройки.<br>Можно задать свой заголовок, цвет акцента и фон карточки, а для <b>Часов</b> — включить или скрыть секунды и дату.",
+            "onb_s4_title": "Уведомления без чтения текста",
+            "onb_s4_desc": "Во вкладке <b>Уведомления</b> выберите Telegram, Discord и Steam — при новом сообщении на экране телефона всплывёт аккуратная иконка (текст сообщений не читается и не передаётся).<br>Место и размер значка задаются виджетом <b>🔔 Уведомление</b> в Конструкторе.",
+            "onb_s5_title": "Темы, шрифты, Ночной режим и OLED",
+            "onb_s5_desc": "В <b>Настройках</b> выбирайте тёмную или светлую тему программы, 6 тем и 10 шрифтов смартфона, разрешение под любой экран, <b>Ночной режим</b> (диммер) и <b>OLED-защиту</b> (сдвиг пикселей и чистый чёрный #000).<br>Также доступны автозапуск в фоне и добавление в <b>Steam Deck</b>."
         },
         "web": {
             "setup_title": "♛ АЛТАРЬ СИСТЕМЫ ♛",
@@ -204,7 +265,10 @@ DEFAULT_LANGUAGES = {
         "theme_names": {
             "cult": "Cult Edition (Мрачный культ)",
             "stardew": "Stardew Valley (Уютная ферма)",
-            "twilight": "Сумерки / Twilight (Modern Dark)"
+            "twilight": "Сумерки / Twilight (Modern Dark)",
+            "crimson": "Crimson Dark (Графит и пламя)",
+            "minecraft": "Minecraft (Пиксельные блоки)",
+            "eclipse": "Eclipse (Тёмный янтарь и неон)"
         },
         "theme_titles": {
             "cult": {
@@ -213,6 +277,9 @@ DEFAULT_LANGUAGES = {
                 "ram": "👁 ВЕРА RAM",
                 "disk": "💎 КАЗНА DISK",
                 "uptime": "⏳ ЭПОХА ПК",
+                "battery": "🔋 СИЛА БАТАРЕИ",
+                "temp": "🌡️ ЖАР СИСТЕМЫ",
+                "network": "🌐 ПОТОК СЕТИ",
                 "spotify": "🎵 ПЕСНЬ SPOTIFY",
                 "volume": "🔊 ГЛАС СИСТЕМЫ",
                 "launcher": "🔮 ПРИЗВАТЬ"
@@ -223,111 +290,186 @@ DEFAULT_LANGUAGES = {
                 "ram": "🥕 УРОЖАЙ RAM",
                 "disk": "📦 СУНДУК DISK",
                 "uptime": "🐓 ДЕНЬ НА ФЕРМЕ",
+                "battery": "⚡ ЗАПАС СИЛ",
+                "temp": "🔥 ТЕПЛО ПЕЧИ",
+                "network": "🌬 ВЕТЕР СЕТИ",
                 "spotify": "🎶 МУЗЫКА ДЖУНИМО",
                 "volume": "🍃 ЗВУКИ ПРИРОДЫ",
                 "launcher": "📮 ПОСЫЛКА"
             },
             "twilight": {
-                "clock": "⚡ ВРЕМЯ СИСТЕМЫ",
-                "cpu": "⚙️ ПРОЦЕССОР CPU",
-                "ram": "📊 ПАМЯТЬ RAM",
-                "disk": "💾 НАКОПИТЕЛЬ DISK",
-                "uptime": "⏱ ВРЕМЯ РАБОТЫ",
-                "spotify": "🎧 ПЛЕЕР SPOTIFY",
-                "volume": "🔊 ГРОМКОСТЬ",
-                "launcher": "🚀 ЗАПУСК"
+                "clock": "◷ ВРЕМЯ",
+                "cpu": "◈ CPU",
+                "ram": "▤ RAM",
+                "disk": "◉ ДИСК",
+                "uptime": "◴ АПТАЙМ",
+                "battery": "▰ БАТАРЕЯ",
+                "temp": "◈ ТЕМПЕРАТУРА",
+                "network": "⇅ СЕТЬ",
+                "spotify": "♪ SPOTIFY",
+                "volume": "≡ ЗВУК",
+                "launcher": "▸ ЗАПУСК"
+            },
+            "crimson": {
+                "clock": "● ВРЕМЯ",
+                "cpu": "● CPU",
+                "ram": "● RAM",
+                "disk": "● ДИСК",
+                "uptime": "● АПТАЙМ",
+                "battery": "● ЗАРЯД",
+                "temp": "● ТЕМПЕРАТУРА",
+                "network": "● СЕТЬ",
+                "spotify": "● SPOTIFY",
+                "volume": "● ЗВУК",
+                "launcher": "▸ ЗАПУСК"
+            },
+            "minecraft": {
+                "clock": "🕒 ВРЕМЯ МИРА",
+                "cpu": "⛏ РЕДСТОУН CPU",
+                "ram": "🧱 ПАМЯТЬ RAM",
+                "disk": "💎 СУНДУК DISK",
+                "uptime": "☀ ДЕНЬ МИРА",
+                "battery": "⚡ ЗАРЯД XP",
+                "temp": "🔥 ЛАВА / ТЕМП",
+                "network": "🌐 СЕТЬ",
+                "spotify": "🎵 ПРОИГРЫВАТЕЛЬ",
+                "volume": "🔊 НОТНЫЙ БЛОК",
+                "launcher": "🟩 ЗАПУСК"
+            },
+            "eclipse": {
+                "clock": "◷ ВРЕМЯ",
+                "cpu": "◈ CPU",
+                "ram": "▤ RAM",
+                "disk": "◉ ДИСК",
+                "uptime": "◴ АПТАЙМ",
+                "battery": "▰ БАТАРЕЯ",
+                "temp": "◈ ТЕМПЕРАТУРА",
+                "network": "⇅ СЕТЬ",
+                "spotify": "♪ SPOTIFY",
+                "volume": "≡ ЗВУК",
+                "launcher": "▸ ЗАПУСК"
             }
         }
     },
     "en": {
         "name": "English",
         "pc": {
-            "app_title": "Cult Altar Dashboard",
-            "tab_altar": "🕯️ Altar",
-            "tab_omens": "🔔 Omens",
-            "tab_settings": "⚙️ Settings",
-            "btn_deploy": "🔥 Cast Ritual (To Screen)",
-            "btn_about": "📜 About",
-            "btn_save_preset": "💾 Save Preset",
-            "btn_load_preset": "📂 Load",
-            "btn_del_selected": "🗑️ Delete Selected",
-            "btn_clear_canvas": "💀 Clear Canvas",
-            "w_clock": "👑 Time",
-            "w_cpu": "🗡️ CPU",
-            "w_ram": "👁️ RAM",
-            "w_disk": "💎 Disk C:",
+            "app_title": "Altar Dashboard",
+            "tab_altar": "Dashboard",
+            "tab_omens": "Notifications",
+            "tab_settings": "Settings",
+            "btn_deploy": "Apply to Screen",
+            "btn_about": "About",
+            "btn_save_preset": "Save",
+            "btn_load_preset": "Load",
+            "btn_del_selected": "Delete",
+            "btn_clear_canvas": "Clear",
+            "lbl_add_widgets": "✦ ADD WIDGET",
+            "w_clock": "♛ Clock",
+            "w_cpu": "🗡 CPU",
+            "w_ram": "👁 RAM",
+            "w_disk": "💎 Disk",
             "w_uptime": "⏳ Uptime",
+            "w_battery": "🔋 Battery",
+            "w_temp": "🌡 Temp",
+            "w_network": "🌐 Network",
             "w_spotify": "🎵 Spotify",
             "w_volume": "🔊 Volume",
-            "w_launcher": "🔮 Launcher",
-            "w_image": "🖼️ Decor",
-            "sec_theme": "Appearance Theme",
-            "sec_lang": "Interface Language",
-            "sec_canvas": "Canvas size for your device",
-            "sec_net": "Network connection for smartphone (IP)",
+            "w_launcher": "🔮 Shortcut",
+            "w_image": "🖼 Image",
+            "w_omen": "🔔 Notification",
+            "sec_appearance": "✦ APPEARANCE",
+            "sec_ui_mode": "App Theme",
+            "ui_dark": "Dark",
+            "ui_light": "Light",
+            "sec_theme": "Phone Theme",
+            "sec_font": "Widget Font",
+            "font_auto": "Theme Default (Auto)",
+            "font_sans": "Clean Modern (Sans)",
+            "font_serif": "Classic Serif (Georgia)",
+            "font_mono": "Digital Terminal (Mono)",
+            "font_display": "Condensed Poster (Impact)",
+            "font_iphone_bold": "Rounded Heavy (iOS Bold)",
+            "font_ultra_bold": "Ultra Black Caps (Heavy)",
+            "font_smooth": "Wide Soft (Verdana)",
+            "font_thin": "Ultra Light (Thin)",
+            "font_elegant": "Elegant Italic (Serif)",
+            "font_minecraft": "Minecraft (Pixel)",
+            "sec_lang": "Language",
+            "sec_canvas": "✦ PHONE SCREEN",
+            "sec_net": "✦ NETWORK & ACCESS",
+            "sec_system": "✦ SYSTEM",
             "sec_autostart": "Autostart with Windows",
-            "sec_pin": "Connection Security",
-            "lbl_profile": "Preset Profile:",
-            "lbl_width": "Width (px):",
-            "lbl_height": "Height (px):",
-            "btn_apply_res": "Apply Size",
-            "lbl_adapter": "Network Adapter:",
-            "lbl_adapter_hint": "💡 Choose adapter of the same Wi-Fi/Ethernet network your phone is connected to.",
-            "btn_refresh": "🔄 Refresh",
-            "autostart_lbl": "Launch server silently when Windows starts (via pythonw.exe):",
-            "autostart_on": "✅ Autostart Enabled (Remove)",
-            "autostart_off": "➕ Add to Autostart",
-            "sec_autostart_linux": "Autostart in Linux / SteamOS (systemd)",
-            "autostart_linux_lbl": "Launch server in background at session login (via systemd --user):",
-            "autostart_linux_on": "✅ systemd service active (Disable)",
-            "autostart_linux_off": "➕ Enable systemd service",
-            "sec_steam": "Steam Gaming Mode (Steam Deck / Desktop)",
-            "steam_lbl": "Add Altar to Steam non-Steam library to launch from Gaming Mode:",
-            "btn_add_to_steam": "🎮 Add to Steam Gaming Mode",
-            "steam_added_title": "Steam Deck / Steam",
-            "steam_added_text": "Altar was successfully added to Steam (shortcuts.vdf)!\nRestart Steam to see it in your library.",
+            "sec_pin": "PIN Code",
+            "lbl_profile": "Profile:",
+            "lbl_width": "Width:",
+            "lbl_height": "Height:",
+            "btn_apply_res": "Apply",
+            "lbl_dimmer": "Night dimmer:",
+            "dimmer_100": "100% (Full brightness)",
+            "dimmer_75": "75% (Soft)",
+            "dimmer_50": "50% (Evening)",
+            "dimmer_25": "25% (Night)",
+            "chk_oled_shift": "OLED: Pixel shift (burn-in protection)",
+            "chk_oled_black": "OLED: True black background (#000)",
+            "lbl_adapter": "Network adapter:",
+            "lbl_adapter_hint": "Choose the Wi-Fi/Ethernet network your phone is connected to.",
+            "btn_refresh": "Refresh",
+            "autostart_lbl": "Run server silently on PC startup:",
+            "autostart_on": "Enabled (Remove)",
+            "autostart_off": "Enable Autostart",
+            "sec_autostart_linux": "Linux Autostart (systemd)",
+            "autostart_linux_lbl": "Run server in background at login (systemd):",
+            "autostart_linux_on": "Service active (Disable)",
+            "autostart_linux_off": "Enable service",
+            "sec_steam": "Steam Gaming Mode",
+            "steam_lbl": "Add app to Steam to launch from Gaming Mode:",
+            "btn_add_to_steam": "🎮 Add to Steam",
+            "steam_added_title": "Steam",
+            "steam_added_text": "Added to Steam (shortcuts.vdf).\nRestart Steam to see it in your library.",
             "steam_not_found_title": "Steam Not Found",
-            "steam_not_found_text": "Could not find Steam userdata directory.\nMake sure Steam has been launched at least once on this device.",
-            "omens_status_linux": "✅ Linux notification listener (D-Bus) is ready.",
-            "pin_current": "Current permanent PIN:  ",
-            "btn_regen_pin": "🔄 Generate New PIN",
-            "qr_title": "📱 Quick Connection",
-            "qr_header": "♛ GATES OF THE ALTAR ♛",
-            "qr_sub": "Point your smartphone camera for auto-login:",
-            "qr_manual": "Or for older phones (Android 4-6):",
-            "btn_copy_link": "📋 Copy Link",
-            "btn_copied": "✅ Copied!",
+            "steam_not_found_text": "Could not find Steam userdata folder.\nMake sure Steam has been launched at least once.",
+            "omens_status_linux": "✅ Linux notification listener (D-Bus) is active.",
+            "pin_current": "Permanent PIN:",
+            "btn_regen_pin": "Change PIN",
+            "btn_github": "GitHub",
+            "qr_title": "Quick Connection",
+            "qr_header": "Quick Connection",
+            "qr_sub": "Scan with your phone camera to connect:",
+            "qr_manual": "Manual entry (older devices)",
+            "btn_copy_link": "Copy Link",
+            "btn_copied": "Copied!",
             "btn_close": "Close",
-            "tray_open": "🕯️ Open Editor",
-            "tray_close": "💀 Exit Completely",
-            "tray_qr": "📱 Show QR Code",
-            "tray_bubble_title": "Altar Minimized to Tray",
-            "tray_bubble_text": "Server and ritual continue working in background.\nClick icon to reopen editor.",
-            "ritual_complete_title": "Ritual Complete",
-            "ritual_complete_text": "Dashboard updated on phone screen!",
-            "canvas_updated_title": "Canvas Resized",
-            "canvas_updated_text": "Canvas resized to {w}×{h}.\nClick 'Cast Ritual' to update phone.",
+            "tray_open": "Open Editor",
+            "tray_close": "Exit Completely",
+            "tray_qr": "Show QR Code",
+            "tray_bubble_title": "Minimized to Tray",
+            "tray_bubble_text": "Server keeps running in the background.\nClick the icon to reopen the editor.",
+            "ritual_complete_title": "Done",
+            "ritual_complete_text": "Dashboard updated on your phone.",
+            "canvas_updated_title": "Size Updated",
+            "canvas_updated_text": "Canvas resized to {w}×{h}.\nClick 'Apply to Screen' to update your phone.",
             "preset_saved_title": "Saved",
-            "preset_saved_text": "Layout saved to {file}!",
+            "preset_saved_text": "Layout saved to {file}.",
             "preset_loaded_title": "Loaded",
-            "preset_loaded_text": "Preset restored successfully!",
+            "preset_loaded_text": "Layout restored.",
             "preset_empty_title": "Empty",
             "preset_empty_text": "Save file has not been created yet.",
-            "pin_copied": "📋 Copied!",
-            "launcher_dialog_title": "Ritual Name",
+            "pin_copied": "Copied!",
+            "launcher_dialog_title": "New Shortcut",
             "launcher_dialog_text": "Button label on smartphone:",
-            "about_title": "About — Cult Altar Dashboard",
-            "about_heading": "♛ ALTAR OF CONTROL ♛",
-            "about_text": "Hello! My name is <b>Semyon</b>. I love the game <i>Cult of the Lamb</i> and enjoy crafting interesting things with my own hands.<br><br>It all started with an old smartphone gathering dust — too good to throw away, but no real use for it. Existing PC widget apps were either paid, clunky, or simply refused to run on old Android.<br><br>So I invited the <b>Gemini</b> AI as my partner, and we built this project together like a true team: I handled the concept, testing, and assembly; the AI wrote the code and technical architecture. I'm not a professional programmer, but I'm thrilled to live in a time when anyone can create something cool from scratch and share it with fellow enthusiasts.<br><br><span style='color: #e6b800;'>Found a bug or have an idea to improve the altar?</span><br>Email me at: <b>pyazi.game@gmail.com</b>",
-            "about_close": "Close Scroll",
-            "omens_info": "Choose apps whose notifications will trigger a floating badge over widgets.\nMessage text is NEVER read or transmitted — only a pulsing icon displays for 5 seconds.\nBadge position and size are adjusted by moving the golden '🔔' box on the 'Altar' tab.",
-            "omens_status_ok": "✅ Windows notification listener is ready.",
-            "omens_status_no_winrt": "⚠️ winrt package is not installed (install via pip for Windows listener).",
-            "omens_group": "Active Omens",
-            "omen_tg": "✈️ Telegram (paper plane icon)",
-            "omen_dc": "🎮 Discord (community icon)",
-            "omen_st": "⚙️ Steam (gaming guild icon)",
-            "btn_test_omen": "🧪 Test on screen",
+            "about_title": "About — Altar Dashboard",
+            "about_heading": "Altar Dashboard",
+            "about_text": "Hi! My name is <b>Semyon</b>. This project started with an idea to give an old smartphone a second life as a lightweight touch monitor and remote for PC and Steam Deck.<br><br>Built together with <b>Gemini</b> AI: I handle the vision, design, and testing on real devices while AI helps with the code. Completely free, runs over local Wi-Fi with zero apps needed on your phone.<br><br>Found a bug or have an idea? Email me: <b>pyazi.game@gmail.com</b>",
+            "about_close": "Close",
+            "omens_info": "Choose apps that trigger a floating badge on your phone. Message text is never read or transmitted. Place the badge using '+ Notification' in the Dashboard.",
+            "omens_status_ok": "✅ Windows notification listener is active.",
+            "omens_status_no_winrt": "ℹ️ Disabled in raw Python test mode without winrt (bundled automatically in the .exe release).",
+            "omens_group": "✦ APPLICATIONS",
+            "omen_tg": "Telegram",
+            "omen_dc": "Discord",
+            "omen_st": "Steam",
+            "btn_test_omen": "Test",
             "omen_no_connection": "Connect your smartphone to the server first!",
             "delete_anchor_warning": "The notification anchor cannot be removed from canvas — hide it by unchecking omens in the '🔔 Omens' tab.",
             "delete_selected_prompt": "Click a widget on the canvas to select it, then click 'Delete Selected' or press Delete.",
@@ -339,11 +481,35 @@ DEFAULT_LANGUAGES = {
             "refresh_ip_tooltip": "Rescan network adapters",
             "ip_primary": "Primary",
             "ip_virtual": "Virtual",
-            "profile_phone_h": "Smartphone Horizontal (640 × 360)",
+            "profile_phone_h": "Smartphone 16:9 (640 × 360)",
             "profile_phone_v": "Smartphone Vertical (360 × 640)",
-            "profile_phone_wide": "Wide Smartphone (800 × 360)",
-            "profile_tablet_h": "Tablet Horizontal (1024 × 600)",
-            "profile_tablet_v": "Tablet Vertical (600 × 1024)"
+            "profile_phone_modern": "Modern Smartphone 19.5:9 / iPhone (780 × 360)",
+            "profile_phone_wide": "Wide Smartphone 20:9 (800 × 360)",
+            "profile_tablet_h": "Tablet 17:10 (1024 × 600)",
+            "profile_tablet_v": "Tablet Vertical (600 × 1024)",
+            "lbl_orientation": "Orientation:",
+            "orient_h": "Horizontal",
+            "orient_v": "Vertical",
+            "clients_connected": "Connected",
+            "clients_waiting": "Waiting for phone",
+            "lbl_page": "Page:",
+            "btn_guide": "Guide",
+            "onb_window_title": "Welcome — Altar Dashboard",
+            "onb_skip": "Skip",
+            "onb_prev": "← Back",
+            "onb_next": "Next →",
+            "onb_done": "🔥 Get Started",
+            "onb_step_fmt": "Step {cur} of {total}",
+            "onb_s1_title": "Quick Smartphone Connection",
+            "onb_s1_desc": "Connect your phone to the same Wi-Fi network as your PC, then click <b>📱 QR</b> in the sidebar.<br>Scan the QR code for instant login, or type the address and <b>PIN</b> manually in any older Android/iOS browser.",
+            "onb_s2_title": "Dashboard Builder, Pages & Shortcuts",
+            "onb_s2_desc": "Add widgets from the top bar, drag them with magnetic snapping, and resize from the bottom-right corner.<br>Use up to <b>3 pages</b> (swipe on your phone), <b>Ctrl+Z</b> to undo, <b>Ctrl+D</b> to duplicate, and click <b>🔥 Apply to Screen</b> to save and push live.",
+            "onb_s3_title": "Customize Any Widget (Right-Click)",
+            "onb_s3_desc": "<b>Right-click</b> any widget on the canvas to open its context menu and customization dialog.<br>Set a custom title, accent color, or card background — and for <b>Clock</b>, toggle seconds and date display.",
+            "onb_s4_title": "Private App Notifications",
+            "onb_s4_desc": "In the <b>Notifications</b> tab, enable Telegram, Discord, or Steam to show a floating badge on your phone (message text is never read or transmitted).<br>Adjust the badge position and size using the <b>🔔 Notification</b> widget.",
+            "onb_s5_title": "Themes, Fonts, Night Dimmer & OLED",
+            "onb_s5_desc": "In <b>Settings</b>, switch between Dark and Light app themes, 6 phone themes, 10 widget fonts, custom screen resolutions, <b>Night Dimmer</b>, and <b>OLED Protection</b> (pixel shift & true black #000).<br>Autostart and <b>Steam Deck</b> integration are also right there."
         },
         "web": {
             "setup_title": "♛ SYSTEM ALTAR ♛",
@@ -360,7 +526,10 @@ DEFAULT_LANGUAGES = {
         "theme_names": {
             "cult": "Cult Edition (Grim Cult)",
             "stardew": "Stardew Valley (Cozy Farm)",
-            "twilight": "Twilight (Modern Dark)"
+            "twilight": "Twilight (Modern Dark)",
+            "crimson": "Crimson Dark (Matte Graphite)",
+            "minecraft": "Minecraft (Blocky Pixel)",
+            "eclipse": "Eclipse (Dark Amber & Glow)"
         },
         "theme_titles": {
             "cult": {
@@ -369,6 +538,9 @@ DEFAULT_LANGUAGES = {
                 "ram": "👁 RAM FAITH",
                 "disk": "💎 DISK TREASURY",
                 "uptime": "⏳ PC EPOCH",
+                "battery": "🔋 BATTERY POWER",
+                "temp": "🌡️ CORE HEAT",
+                "network": "🌐 NET FLOW",
                 "spotify": "🎵 SPOTIFY CHANT",
                 "volume": "🔊 SYSTEM VOICE",
                 "launcher": "🔮 SUMMON"
@@ -379,19 +551,64 @@ DEFAULT_LANGUAGES = {
                 "ram": "🥕 RAM HARVEST",
                 "disk": "📦 DISK CHEST",
                 "uptime": "🐓 FARM DAY",
+                "battery": "⚡ ENERGY BAR",
+                "temp": "🔥 HEARTH TEMP",
+                "network": "🌬 NET BREEZE",
                 "spotify": "🎶 JUNIMO MUSIC",
                 "volume": "🍃 NATURE SOUNDS",
                 "launcher": "📮 SHIPPING BIN"
             },
             "twilight": {
-                "clock": "⚡ SYSTEM CLOCK",
-                "cpu": "⚙️ CPU LOAD",
-                "ram": "📊 RAM USAGE",
-                "disk": "💾 DISK SPACE",
-                "uptime": "⏱ UPTIME",
-                "spotify": "🎧 SPOTIFY PLAYER",
-                "volume": "🔊 VOLUME",
-                "launcher": "🚀 LAUNCH"
+                "clock": "◷ CLOCK",
+                "cpu": "◈ CPU",
+                "ram": "▤ RAM",
+                "disk": "◉ DISK",
+                "uptime": "◴ UPTIME",
+                "battery": "▰ BATTERY",
+                "temp": "◈ TEMP",
+                "network": "⇅ NETWORK",
+                "spotify": "♪ SPOTIFY",
+                "volume": "≡ VOLUME",
+                "launcher": "▸ LAUNCH"
+            },
+            "crimson": {
+                "clock": "● CLOCK",
+                "cpu": "● CPU",
+                "ram": "● RAM",
+                "disk": "● DISK",
+                "uptime": "● UPTIME",
+                "battery": "● BATTERY",
+                "temp": "● TEMP",
+                "network": "● NETWORK",
+                "spotify": "● SPOTIFY",
+                "volume": "● VOLUME",
+                "launcher": "▸ LAUNCH"
+            },
+            "minecraft": {
+                "clock": "🕒 WORLD TIME",
+                "cpu": "⛏ REDSTONE CPU",
+                "ram": "🧱 MEMORY RAM",
+                "disk": "💎 CHEST DISK",
+                "uptime": "☀ WORLD DAY",
+                "battery": "⚡ XP BATTERY",
+                "temp": "🔥 LAVA TEMP",
+                "network": "🌐 NETWORK",
+                "spotify": "🎵 JUKEBOX",
+                "volume": "🔊 NOTE BLOCK",
+                "launcher": "🟩 LAUNCH"
+            },
+            "eclipse": {
+                "clock": "◷ CLOCK",
+                "cpu": "◈ CPU",
+                "ram": "▤ RAM",
+                "disk": "◉ DISK",
+                "uptime": "◴ UPTIME",
+                "battery": "▰ BATTERY",
+                "temp": "◈ TEMP",
+                "network": "⇅ NETWORK",
+                "spotify": "♪ SPOTIFY",
+                "volume": "≡ VOLUME",
+                "launcher": "▸ LAUNCH"
             }
         }
     }
@@ -460,6 +677,9 @@ THEMES = {
             "ram": "#e6b800",
             "disk": "#b366ff",
             "uptime": "#66d9ff",
+            "battery": "#2ecc71",
+            "temp": "#ff7043",
+            "network": "#38bdf8",
             "spotify": "#1db954",
             "volume": "#e6b800",
             "launcher": "#e6b800"
@@ -507,6 +727,9 @@ THEMES = {
             "ram": "#b8860b",
             "disk": "#8e44ad",
             "uptime": "#2980b9",
+            "battery": "#27ae60",
+            "temp": "#d35400",
+            "network": "#2980b9",
             "spotify": "#27ae60",
             "volume": "#b8860b",
             "launcher": "#b87333"
@@ -549,13 +772,16 @@ THEMES = {
         "scene_bg": "#131118",
         "border": "#3b354d",
         "accents": {
-            "clock": "#e6e4f0",
+            "clock": "#a5a1b8",
             "cpu": "#f45b84",
             "ram": "#9b72f3",
             "disk": "#5299f0",
             "uptime": "#2dd4bf",
-            "spotify": "#1db954",
-            "volume": "#9b72f3",
+            "battery": "#2dd4bf",
+            "temp": "#f45b84",
+            "network": "#5299f0",
+            "spotify": "#9b72f3",
+            "volume": "#5299f0",
             "launcher": "#f45b84"
         },
         "style": """
@@ -586,8 +812,799 @@ THEMES = {
             }
             QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 5px; }
         """
+    },
+    "crimson": {
+        "id": "crimson",
+        "name_key": "crimson",
+        "card_bg": "#252528",
+        "card_text": "#f5f5f5",
+        "canvas_bg": "#18181a",
+        "scene_bg": "#141416",
+        "border": "#38383d",
+        "accents": {
+            "clock": "#9a9aa0",
+            "cpu": "#ef442c",
+            "ram": "#f06449",
+            "disk": "#d93822",
+            "uptime": "#9a9aa0",
+            "battery": "#ef442c",
+            "temp": "#ef442c",
+            "network": "#ef442c",
+            "spotify": "#ef442c",
+            "volume": "#ef442c",
+            "launcher": "#ef442c"
+        },
+        "style": """
+            QMainWindow, QWidget { background-color: #1d1d1f; color: #f5f5f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+            QTabWidget::pane { border: 1px solid #3a3a3f; background-color: #1d1d1f; }
+            QTabBar::tab {
+                background-color: #28282b; color: #8e8e93; padding: 8px 16px;
+                border: 1px solid #333338; border-bottom: none; font-weight: bold;
+            }
+            QTabBar::tab:selected {
+                background-color: #321f1d; color: #ef442c; border-color: #ef442c;
+            }
+            QPushButton { 
+                background-color: #28282b; color: #f5f5f5; border: 1px solid #3a3a3f; 
+                padding: 6px 9px; font-weight: bold; border-radius: 6px; font-size: 12px;
+            }
+            QPushButton:hover { background-color: #352524; border-color: #ef442c; }
+            QCheckBox { font-size: 14px; spacing: 8px; padding: 4px; color: #f5f5f5; }
+            QCheckBox::indicator { width: 18px; height: 18px; border: 1px solid #3a3a3f; background-color: #28282b; border-radius: 4px; }
+            QCheckBox::indicator:checked { background-color: #ef442c; border-color: #ef442c; }
+            QComboBox, QSpinBox {
+                background-color: #28282b; color: #f5f5f5; border: 1px solid #3a3a3f;
+                padding: 5px; font-size: 13px; border-radius: 4px;
+            }
+            QGroupBox {
+                border: 1px solid #3a3a3f; margin-top: 12px; padding-top: 14px;
+                font-weight: bold; color: #ef442c;
+            }
+            QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 5px; }
+        """
+    },
+    "minecraft": {
+        "id": "minecraft",
+        "name_key": "minecraft",
+        "card_bg": "#313131",
+        "card_text": "#ffffff",
+        "canvas_bg": "#1b1b1b",
+        "scene_bg": "#171717",
+        "border": "#555555",
+        "accents": {
+            "clock": "#ffffff",
+            "cpu": "#ff5555",
+            "ram": "#ffaa00",
+            "disk": "#55ffff",
+            "uptime": "#55ff55",
+            "battery": "#80ff20",
+            "temp": "#ff7700",
+            "network": "#55ffff",
+            "spotify": "#55ff55",
+            "volume": "#5599ff",
+            "launcher": "#6cc349"
+        },
+        "style": """
+            QMainWindow, QWidget { background-color: #1f1f1f; color: #ffffff; font-family: "Consolas", "DejaVu Sans Mono", monospace; }
+            QTabWidget::pane { border: 2px solid #555555; background-color: #1f1f1f; }
+            QTabBar::tab {
+                background-color: #313131; color: #cccccc; padding: 8px 16px;
+                border: 2px solid #555555; border-bottom: none; font-weight: bold;
+            }
+            QTabBar::tab:selected {
+                background-color: #3c8527; color: #ffffff; border-color: #6cc349;
+            }
+            QPushButton { 
+                background-color: #4a4a4a; color: #ffffff; border: 2px solid #757575; 
+                padding: 6px 9px; font-weight: bold; border-radius: 0px; font-size: 12px;
+            }
+            QPushButton:hover { background-color: #3c8527; border-color: #6cc349; }
+            QCheckBox { font-size: 13px; spacing: 8px; padding: 4px; color: #ffffff; }
+            QCheckBox::indicator { width: 18px; height: 18px; border: 2px solid #757575; background-color: #2b2b2b; border-radius: 0px; }
+            QCheckBox::indicator:checked { background-color: #3c8527; border-color: #6cc349; }
+            QComboBox, QSpinBox {
+                background-color: #2b2b2b; color: #ffffff; border: 2px solid #757575;
+                padding: 5px; font-size: 13px; border-radius: 0px;
+            }
+            QGroupBox {
+                border: 2px solid #555555; margin-top: 12px; padding-top: 14px;
+                font-weight: bold; color: #80ff20;
+            }
+            QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 5px; }
+        """
+    },
+    "eclipse": {
+        "id": "eclipse",
+        "name_key": "eclipse",
+        "card_bg": "#151720",
+        "card_text": "#f3f4f6",
+        "canvas_bg": "#0d0e13",
+        "scene_bg": "#0b0c11",
+        "border": "#262938",
+        "accents": {
+            "clock": "#9ca3af",
+            "cpu": "#ea7b35",
+            "ram": "#8b5cf6",
+            "disk": "#60a5fa",
+            "uptime": "#34d399",
+            "battery": "#34d399",
+            "temp": "#f59e0b",
+            "network": "#38bdf8",
+            "spotify": "#8b5cf6",
+            "volume": "#60a5fa",
+            "launcher": "#ea7b35"
+        },
+        "style": ""
     }
 }
+
+ECLIPSE_DARK_STYLE = """
+    QMainWindow, QWidget#rootBg, QWidget#contentBg, QStackedWidget#contentBg, QScrollArea#settingsScroll {
+        background-color: #0e1017;
+        color: #edf0f7;
+        border: none;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    }
+    QWidget {
+        color: #edf0f7;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    }
+    QLabel {
+        background-color: transparent;
+        color: #edf0f7;
+    }
+    QFrame#sidebar {
+        background-color: #12121a;
+        border-right: 1px solid #251e2c;
+    }
+    QFrame#connCard {
+        background-color: #171622;
+        border: 1px solid #2b2333;
+        border-top: 2px solid #b91c1c;
+        border-radius: 10px;
+    }
+    QFrame#widgetPalette, QFrame[card="true"] {
+        background-color: #151520;
+        border: 1px solid #262233;
+        border-radius: 10px;
+    }
+    QFrame#canvasFrame {
+        background-color: transparent;
+        border: none;
+    }
+    QFrame[divider="true"] {
+        background-color: #262133;
+        max-height: 1px;
+        min-height: 1px;
+        border: none;
+    }
+    QLabel#brandTitle {
+        color: #f8f1e5;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.4px;
+    }
+    QLabel#brandDot {
+        color: #eab308;
+        font-size: 19px;
+        font-weight: bold;
+    }
+    QLabel#brandSub {
+        color: #b88b4a;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 2px;
+    }
+    QLabel#cultOrnament {
+        color: #6b4c3b;
+        font-size: 10px;
+        letter-spacing: 3px;
+    }
+    QLabel#sectionTitle {
+        color: #f8f1e5;
+        font-size: 18px;
+        font-weight: 700;
+    }
+    QLabel#resBadge {
+        background-color: #181724;
+        color: #a89f96;
+        border: 1px solid #2b2434;
+        border-radius: 6px;
+        font-size: 12px;
+        padding: 4px 10px;
+    }
+    QLabel#pinBadge {
+        color: #eab308;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.8px;
+    }
+    QLabel[cardTitle="true"] {
+        color: #d4a656;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.1px;
+    }
+    QLabel[muted="true"] {
+        color: #8b95ad;
+        font-size: 12px;
+    }
+    QLabel[statusPill="ok"] {
+        background-color: rgba(16, 185, 129, 0.12);
+        color: #34d399;
+        border: 1px solid rgba(16, 185, 129, 0.32);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    QLabel[statusPill="info"] {
+        background-color: rgba(56, 189, 248, 0.10);
+        color: #7dd3fc;
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 12px;
+    }
+    QLabel[clientsState="connected"] {
+        color: #34d399;
+        font-size: 11px;
+        font-weight: 700;
+    }
+    QLabel[clientsState="waiting"] {
+        color: #7b849b;
+        font-size: 11px;
+        font-weight: 600;
+    }
+    QPushButton {
+        background-color: #1b1f2d;
+        color: #e2e8f0;
+        border: 1px solid #2b3146;
+        padding: 6px 11px;
+        font-weight: 600;
+        border-radius: 7px;
+        font-size: 12px;
+    }
+    QPushButton:hover {
+        background-color: #24293b;
+        border-color: #ea7b35;
+        color: #ffffff;
+    }
+    QPushButton:pressed {
+        background-color: #2b221b;
+    }
+    QPushButton[navBtn="true"] {
+        background-color: transparent;
+        border: none;
+        border-left: 3px solid transparent;
+        border-radius: 7px;
+        text-align: left;
+        padding: 10px 12px;
+        font-size: 13px;
+        color: #94a3b8;
+    }
+    QPushButton[navBtn="true"]:hover {
+        background-color: #1b1f2c;
+        color: #f1f5f9;
+    }
+    QPushButton[navBtn="true"]:checked {
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(185, 28, 28, 0.30), stop:1 rgba(234, 179, 8, 0.04));
+        border-left: 3px solid #eab308;
+        color: #fef3c7;
+        font-weight: 700;
+    }
+    QPushButton#deployBtn {
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #991b1b, stop:1 #dc2626);
+        color: #fef3c7;
+        border: 1px solid #eab308;
+        padding: 8px 16px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 13px;
+    }
+    QPushButton#deployBtn:hover {
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #b91c1c, stop:1 #ef4444);
+        border-color: #fde047;
+        color: #ffffff;
+    }
+    QPushButton[accentBtn="true"] {
+        background-color: rgba(234, 123, 53, 0.16);
+        color: #fb923c;
+        border: 1px solid #ea7b35;
+    }
+    QPushButton[accentBtn="true"]:hover {
+        background-color: #ea7b35;
+        color: #ffffff;
+    }
+    QPushButton[okBtn="true"] {
+        background-color: rgba(16, 185, 129, 0.14);
+        color: #34d399;
+        border: 1px solid #10b981;
+    }
+    QPushButton[okBtn="true"]:hover {
+        background-color: #10b981;
+        color: #0e1017;
+    }
+    QPushButton[activeToggle="true"] {
+        background-color: rgba(234, 123, 53, 0.22);
+        border-color: #f59e0b;
+        color: #fb923c;
+        font-weight: 700;
+    }
+    QPushButton#ipBtn {
+        background-color: #111521;
+        color: #38bdf8;
+        border: 1px solid #22324d;
+        padding: 5px 8px;
+        font-weight: 600;
+        border-radius: 6px;
+        font-size: 12px;
+    }
+    QPushButton#ipBtn:hover {
+        background-color: #182235;
+        border-color: #38bdf8;
+        color: #7dd3fc;
+    }
+    QPushButton#qrBtn {
+        background-color: #1f1b33;
+        color: #c4b5fd;
+        border: 1px solid #4c3b82;
+        padding: 6px 8px;
+        font-weight: 600;
+        border-radius: 6px;
+        font-size: 12px;
+    }
+    QPushButton#qrBtn:hover {
+        background-color: #2b2447;
+        border-color: #8b5cf6;
+        color: #ffffff;
+    }
+    QPushButton#dangerBtn {
+        background-color: #1b1f2d;
+        color: #f87171;
+        border: 1px solid #3f242c;
+    }
+    QPushButton#dangerBtn:hover {
+        background-color: #3b1c24;
+        border-color: #ef4444;
+        color: #ffffff;
+    }
+    QPushButton#flatLink {
+        background-color: transparent;
+        border: 1px solid transparent;
+        color: #94a3b8;
+        text-align: center;
+        padding: 6px 8px;
+        font-size: 12px;
+        border-radius: 6px;
+    }
+    QPushButton#flatLink:hover {
+        color: #ffffff;
+        background-color: #1b1f2c;
+        border-color: #2a3044;
+    }
+    QPushButton[chipBtn="true"] {
+        background-color: transparent;
+        color: #7b849b;
+        border: 1px solid #252b3d;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 8px;
+    }
+    QPushButton[chipBtn="true"]:hover {
+        color: #edf0f7;
+        border-color: #ea7b35;
+    }
+    QPushButton[chipBtn="true"][chipActive="true"] {
+        background-color: rgba(234, 123, 53, 0.2);
+        color: #fb923c;
+        border: 1px solid #ea7b35;
+        font-weight: 700;
+    }
+    QCheckBox {
+        background-color: transparent;
+        font-size: 13px;
+        spacing: 10px;
+        padding: 4px 2px;
+        color: #edf0f7;
+    }
+    QCheckBox::indicator {
+        width: 18px;
+        height: 18px;
+        border: 1px solid #353c54;
+        background-color: #11141e;
+        border-radius: 5px;
+    }
+    QCheckBox::indicator:checked {
+        background-color: #ea7b35;
+        border-color: #f59e0b;
+    }
+    QComboBox, QSpinBox {
+        background-color: #11141e;
+        color: #f1f5f9;
+        border: 1px solid #2b3146;
+        padding: 6px 10px;
+        font-size: 13px;
+        border-radius: 7px;
+    }
+    QComboBox:hover, QSpinBox:hover {
+        border-color: #ea7b35;
+    }
+    QComboBox QAbstractItemView {
+        background-color: #151822;
+        color: #f1f5f9;
+        selection-background-color: #2c221b;
+        selection-color: #fb923c;
+        border: 1px solid #2b3146;
+    }
+    QScrollBar:vertical {
+        background: transparent;
+        width: 8px;
+        margin: 0;
+    }
+    QScrollBar::handle:vertical {
+        background: #2b3146;
+        border-radius: 4px;
+        min-height: 24px;
+    }
+    QScrollBar::handle:vertical:hover {
+        background: #ea7b35;
+    }
+    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+        height: 0px;
+    }
+    QMessageBox, QDialog {
+        background-color: #151822;
+        color: #edf0f7;
+    }
+"""
+
+ECLIPSE_LIGHT_STYLE = """
+    QMainWindow, QWidget#rootBg, QWidget#contentBg, QStackedWidget#contentBg, QScrollArea#settingsScroll {
+        background-color: #d7dbe2;
+        color: #181c24;
+        border: none;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    }
+    QWidget {
+        color: #181c24;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    }
+    QLabel {
+        background-color: transparent;
+        color: #181c24;
+    }
+    QFrame#sidebar {
+        background-color: #e4e7ed;
+        border-right: 1px solid #c3c8d4;
+    }
+    QFrame#connCard {
+        background-color: #dde0e7;
+        border: 1px solid #c3c8d4;
+        border-top: 2px solid #b91c1c;
+        border-radius: 10px;
+    }
+    QFrame#widgetPalette, QFrame[card="true"] {
+        background-color: #e4e7ed;
+        border: 1px solid #c3c8d4;
+        border-radius: 10px;
+    }
+    QFrame#canvasFrame {
+        background-color: transparent;
+        border: none;
+    }
+    QFrame[divider="true"] {
+        background-color: #c8cdd8;
+        max-height: 1px;
+        min-height: 1px;
+        border: none;
+    }
+    QLabel#brandTitle {
+        color: #1c1618;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.4px;
+    }
+    QLabel#brandDot {
+        color: #b91c1c;
+        font-size: 19px;
+        font-weight: bold;
+    }
+    QLabel#brandSub {
+        color: #9a5b0c;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 2px;
+    }
+    QLabel#cultOrnament {
+        color: #9ea3af;
+        font-size: 10px;
+        letter-spacing: 3px;
+    }
+    QLabel#sectionTitle {
+        color: #1c1618;
+        font-size: 18px;
+        font-weight: 700;
+    }
+    QLabel#resBadge {
+        background-color: #e4e7ed;
+        color: #4b5262;
+        border: 1px solid #c3c8d4;
+        border-radius: 6px;
+        font-size: 12px;
+        padding: 4px 10px;
+    }
+    QLabel#pinBadge {
+        color: #a64b0a;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.8px;
+    }
+    QLabel[cardTitle="true"] {
+        color: #9a3412;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.1px;
+    }
+    QLabel[muted="true"] {
+        color: #525969;
+        font-size: 12px;
+    }
+    QLabel[statusPill="ok"] {
+        background-color: #d6ebe0;
+        color: #065f46;
+        border: 1px solid #86c9a8;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    QLabel[statusPill="info"] {
+        background-color: #d8e7f2;
+        color: #075985;
+        border: 1px solid #93c5e6;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 12px;
+    }
+    QLabel[clientsState="connected"] {
+        color: #047857;
+        font-size: 11px;
+        font-weight: 700;
+    }
+    QLabel[clientsState="waiting"] {
+        color: #525969;
+        font-size: 11px;
+        font-weight: 600;
+    }
+    QPushButton {
+        background-color: #dcdfe6;
+        color: #1e2430;
+        border: 1px solid #b8becb;
+        padding: 6px 11px;
+        font-weight: 600;
+        border-radius: 7px;
+        font-size: 12px;
+    }
+    QPushButton:hover {
+        background-color: #efe2d8;
+        border-color: #c2410c;
+        color: #9a3412;
+    }
+    QPushButton:pressed {
+        background-color: #e6d2c3;
+    }
+    QPushButton[navBtn="true"] {
+        background-color: transparent;
+        border: none;
+        border-left: 3px solid transparent;
+        border-radius: 7px;
+        text-align: left;
+        padding: 10px 12px;
+        font-size: 13px;
+        color: #424959;
+    }
+    QPushButton[navBtn="true"]:hover {
+        background-color: #d7dbe3;
+        color: #181c24;
+    }
+    QPushButton[navBtn="true"]:checked {
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(185, 28, 28, 0.16), stop:1 rgba(217, 119, 6, 0.03));
+        border-left: 3px solid #b91c1c;
+        color: #881313;
+        font-weight: 700;
+    }
+    QPushButton#deployBtn {
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #991b1b, stop:1 #dc2626);
+        color: #f8f4ef;
+        border: 1px solid #d97706;
+        padding: 8px 16px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 13px;
+    }
+    QPushButton#deployBtn:hover {
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #7f1d1d, stop:1 #b91c1c);
+        border-color: #f59e0b;
+        color: #ffffff;
+    }
+    QPushButton[accentBtn="true"] {
+        background-color: #efe0d4;
+        color: #9a3412;
+        border: 1px solid #d97706;
+    }
+    QPushButton[accentBtn="true"]:hover {
+        background-color: #c2410c;
+        color: #ffffff;
+        border-color: #c2410c;
+    }
+    QPushButton[okBtn="true"] {
+        background-color: #d4e8dd;
+        color: #065f46;
+        border: 1px solid #34a87a;
+    }
+    QPushButton[okBtn="true"]:hover {
+        background-color: #059669;
+        color: #ffffff;
+    }
+    QPushButton[activeToggle="true"] {
+        background-color: #efe0d4;
+        border-color: #c2410c;
+        color: #9a3412;
+        font-weight: 700;
+    }
+    QPushButton#ipBtn {
+        background-color: #d7e4ef;
+        color: #075985;
+        border: 1px solid #9cc2dc;
+        padding: 5px 8px;
+        font-weight: 600;
+        border-radius: 6px;
+        font-size: 12px;
+    }
+    QPushButton#ipBtn:hover {
+        background-color: #c8dced;
+        border-color: #0284c7;
+        color: #0c4a6e;
+    }
+    QPushButton#qrBtn {
+        background-color: #e0dcf0;
+        color: #5b21b6;
+        border: 1px solid #bfb4e6;
+        padding: 6px 8px;
+        font-weight: 600;
+        border-radius: 6px;
+        font-size: 12px;
+    }
+    QPushButton#qrBtn:hover {
+        background-color: #d4cdf0;
+        border-color: #7c3aed;
+        color: #4c1d95;
+    }
+    QPushButton#dangerBtn {
+        background-color: #e4e7ed;
+        color: #b91c1c;
+        border: 1px solid #d8a6a6;
+    }
+    QPushButton#dangerBtn:hover {
+        background-color: #edd8d8;
+        border-color: #b91c1c;
+        color: #991b1b;
+    }
+    QPushButton#flatLink {
+        background-color: transparent;
+        border: 1px solid transparent;
+        color: #424959;
+        text-align: center;
+        padding: 6px 8px;
+        font-size: 12px;
+        border-radius: 6px;
+    }
+    QPushButton#flatLink:hover {
+        color: #181c24;
+        background-color: #d7dbe3;
+        border-color: #c3c8d4;
+    }
+    QPushButton[chipBtn="true"] {
+        background-color: transparent;
+        color: #525969;
+        border: 1px solid #b8becb;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 8px;
+    }
+    QPushButton[chipBtn="true"]:hover {
+        color: #181c24;
+        border-color: #c2410c;
+    }
+    QPushButton[chipBtn="true"][chipActive="true"] {
+        background-color: #efe0d4;
+        color: #9a3412;
+        border: 1px solid #c2410c;
+        font-weight: 700;
+    }
+    QCheckBox {
+        background-color: transparent;
+        font-size: 13px;
+        spacing: 10px;
+        padding: 4px 2px;
+        color: #181c24;
+    }
+    QCheckBox::indicator {
+        width: 18px;
+        height: 18px;
+        border: 1px solid #a8afbe;
+        background-color: #dcdfe6;
+        border-radius: 5px;
+    }
+    QCheckBox::indicator:checked {
+        background-color: #c2410c;
+        border-color: #9a3412;
+    }
+    QComboBox, QSpinBox {
+        background-color: #dcdfe6;
+        color: #181c24;
+        border: 1px solid #b8becb;
+        padding: 6px 10px;
+        font-size: 13px;
+        border-radius: 7px;
+    }
+    QComboBox:hover, QSpinBox:hover {
+        border-color: #c2410c;
+    }
+    QComboBox QAbstractItemView {
+        background-color: #e4e7ed;
+        color: #181c24;
+        selection-background-color: #efe0d4;
+        selection-color: #9a3412;
+        border: 1px solid #b8becb;
+    }
+    QScrollBar:vertical {
+        background: transparent;
+        width: 8px;
+        margin: 0;
+    }
+    QScrollBar::handle:vertical {
+        background: #b5bcc9;
+        border-radius: 4px;
+        min-height: 24px;
+    }
+    QScrollBar::handle:vertical:hover {
+        background: #c2410c;
+    }
+    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+        height: 0px;
+    }
+    QMessageBox, QDialog {
+        background-color: #e4e7ed;
+        color: #181c24;
+    }
+"""
+
+def get_app_stylesheet():
+    return ECLIPSE_LIGHT_STYLE if APP_CONFIG.get("ui_mode", "dark") == "light" else ECLIPSE_DARK_STYLE
+
+def apply_windows_titlebar_theme(widget, is_dark=None):
+    """Синхронизирует цвет системного заголовка окна Windows 10/11 с тёмной/светлой темой."""
+    if not IS_WINDOWS or widget is None:
+        return
+    try:
+        if is_dark is None:
+            is_dark = (APP_CONFIG.get("ui_mode", "dark") != "light")
+        hwnd = int(widget.winId())
+        dwmapi = ctypes.windll.dwmapi
+        dark_val = ctypes.c_int(1 if is_dark else 0)
+        # DWMWA_USE_IMMERSIVE_DARK_MODE (20 на Win10 2004+/Win11, 19 на старых сборках Win10)
+        res = dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(dark_val), ctypes.sizeof(dark_val))
+        if res != 0:
+            dwmapi.DwmSetWindowAttribute(hwnd, 19, ctypes.byref(dark_val), ctypes.sizeof(dark_val))
+        # DWMWA_CAPTION_COLOR (35, Windows 11): формат COLORREF = 0x00BBGGRR
+        caption_bgr = ctypes.c_uint32(0x001A1212 if is_dark else 0x00E2DBD7)
+        dwmapi.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(caption_bgr), ctypes.sizeof(caption_bgr))
+    except Exception:
+        pass
 
 def get_theme_title(w_type, theme=None, lang=None):
     t = theme or APP_CONFIG.get("theme", "cult")
@@ -621,8 +1638,81 @@ DEFAULT_CONFIG = {
     "notify_steam": True,
     "selected_ip": None,
     "language": "ru",
-    "theme": "cult"
+    "theme": "cult",
+    "font": "auto",
+    "ui_mode": "dark",
+    "dimmer": 100,
+    "oled_shift": False,
+    "oled_black": False,
+    "onboarding_done": False
 }
+
+def get_widget_qfont(point_size, bold=True):
+    point_size = max(1, int(point_size))
+    font_key = APP_CONFIG.get("font", "auto")
+    if font_key == "auto":
+        cur_theme = APP_CONFIG.get("theme", "cult")
+        if cur_theme == "minecraft":
+            font_key = "minecraft"
+        elif cur_theme in ("twilight", "crimson", "eclipse"):
+            font_key = "sans"
+        else:
+            font_key = "serif"
+
+    weight = QFont.Weight.Bold if bold else QFont.Weight.Normal
+    if font_key == "mono":
+        family = "DejaVu Sans Mono" if IS_LINUX else "Courier New"
+        f = QFont(family, point_size, weight)
+        f.setStyleHint(QFont.StyleHint.Monospace)
+        return f
+    elif font_key == "minecraft":
+        family = "DejaVu Sans Mono" if IS_LINUX else "Consolas"
+        f = QFont(family, point_size, QFont.Weight.Black)
+        f.setStyleHint(QFont.StyleHint.Monospace)
+        f.setCapitalization(QFont.Capitalization.AllUppercase)
+        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.5)
+        return f
+    elif font_key == "display":
+        family = "DejaVu Sans Condensed" if IS_LINUX else "Impact"
+        f = QFont(family, point_size, QFont.Weight.Black)
+        f.setStretch(QFont.Stretch.Condensed)
+        f.setCapitalization(QFont.Capitalization.AllUppercase)
+        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.0)
+        return f
+    elif font_key == "iphone_bold":
+        family = "Noto Sans Black" if IS_LINUX else "Arial Rounded MT Bold"
+        f = QFont(family, point_size, QFont.Weight.Black)
+        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, -0.5)
+        return f
+    elif font_key == "ultra_bold":
+        family = "Noto Sans Black" if IS_LINUX else "Arial Black"
+        f = QFont(family, point_size, QFont.Weight.Black)
+        f.setCapitalization(QFont.Capitalization.AllUppercase)
+        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.8)
+        return f
+    elif font_key == "smooth":
+        family = "Cantarell" if IS_LINUX else "Verdana"
+        f = QFont(family, point_size, QFont.Weight.Medium if bold else QFont.Weight.Normal)
+        f.setStretch(QFont.Stretch.Expanded)
+        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.6)
+        return f
+    elif font_key == "thin":
+        family = "Noto Sans Light" if IS_LINUX else "Segoe UI Light"
+        f = QFont(family, point_size, QFont.Weight.Thin)
+        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 2.2)
+        return f
+    elif font_key == "elegant":
+        family = "DejaVu Serif" if IS_LINUX else "Palatino Linotype"
+        f = QFont(family, point_size, QFont.Weight.DemiBold if bold else QFont.Weight.Normal)
+        f.setItalic(True)
+        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.8)
+        return f
+    elif font_key == "sans":
+        family = "Noto Sans" if IS_LINUX else "Segoe UI"
+        return QFont(family, point_size, weight)
+    else:
+        family = "DejaVu Serif" if IS_LINUX else "Georgia"
+        return QFont(family, point_size, weight)
 
 def load_config():
     cfg = DEFAULT_CONFIG.copy()
@@ -731,36 +1821,63 @@ class QRCodeDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(tr("qr_title"))
         self.setFixedSize(380, 520)
-        cur_theme = APP_CONFIG.get("theme", "cult")
-        theme_cfg = THEMES.get(cur_theme, THEMES["cult"])
+        is_light = (APP_CONFIG.get("ui_mode", "dark") == "light")
+        bg = "#e4e7ed" if is_light else "#151822"
+        card_bg = "#d7dbe2" if is_light else "#11141e"
+        border = "#b8becb" if is_light else "#252b3d"
+        text = "#181c24" if is_light else "#edf0f7"
+        muted = "#525969" if is_light else "#8b95ad"
+        accent = "#c2410c" if is_light else "#f59e0b"
+        link_col = "#075985" if is_light else "#38bdf8"
+        btn_bg = "#dcdfe6" if is_light else "#1b1f2d"
+        btn_hover = "#efe0d4" if is_light else "#24293b"
+
         self.setStyleSheet(f"""
-            QDialog {{ background-color: {theme_cfg['card_bg']}; color: {theme_cfg['card_text']}; font-family: Georgia; }}
-            QLabel {{ color: {theme_cfg['card_text']}; }}
-            QPushButton {{
-                background-color: #241d24; color: #f2ebd9; border: 1px solid #8a1c1c;
-                padding: 7px 14px; font-weight: bold; border-radius: 3px; font-size: 13px;
+            QDialog {{
+                background-color: {bg};
+                color: {text};
+                font-family: "Segoe UI", Roboto, "Noto Sans", sans-serif;
             }}
-            QPushButton:hover {{ background-color: #38252b; border-color: #d92b2b; }}
+            QLabel {{ color: {text}; background: transparent; }}
+            QFrame#qrInfoBox {{
+                background-color: {card_bg};
+                border: 1px solid {border};
+                border-radius: 10px;
+            }}
+            QPushButton {{
+                background-color: {btn_bg};
+                color: {text};
+                border: 1px solid {border};
+                padding: 7px 14px;
+                font-weight: 600;
+                border-radius: 7px;
+                font-size: 12px;
+            }}
+            QPushButton:hover {{
+                background-color: {btn_hover};
+                border-color: {accent};
+                color: {accent};
+            }}
         """)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 20, 20, 20)
-        layout.setSpacing(12)
+        layout.setContentsMargins(22, 20, 22, 20)
+        layout.setSpacing(10)
 
-        title = QLabel(tr("qr_header"))
+        title = QLabel("♛  " + tr("qr_header"))
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("font-size: 18px; color: #e6b800; font-weight: bold; letter-spacing: 1px;")
+        title.setStyleSheet(f"font-size: 17px; color: {text}; font-weight: 700;")
         layout.addWidget(title)
 
         subtitle = QLabel(tr("qr_sub"))
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        subtitle.setStyleSheet("font-size: 13px; color: #b8ad9e;")
+        subtitle.setStyleSheet(f"font-size: 12px; color: {muted};")
         layout.addWidget(subtitle)
 
         qr_container = QLabel()
         qr_container.setAlignment(Qt.AlignmentFlag.AlignCenter)
         qr_container.setFixedSize(220, 220)
-        qr_container.setStyleSheet("background-color: #ffffff; border: 2px solid #e6b800; border-radius: 6px; padding: 6px;")
+        qr_container.setStyleSheet(f"background-color: #ffffff; border: 2px solid {accent}; border-radius: 10px; padding: 6px;")
 
         full_url = f"http://{ip}:8888/?pin={pin}"
         try:
@@ -777,29 +1894,34 @@ class QRCodeDialog(QDialog):
             img.save(buf, format="PNG")
             pix = QPixmap()
             pix.loadFromData(buf.getvalue(), "PNG")
-            qr_container.setPixmap(pix.scaled(208, 208, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            qr_container.setPixmap(pix.scaled(204, 204, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
         except Exception as e:
             qr_container.setText(f"Ошибка QR: {e}")
-            qr_container.setStyleSheet("background-color: #241d24; color: #ff5555;")
+            qr_container.setStyleSheet("background-color: #241d24; color: #ff5555; border-radius: 10px;")
 
         layout.addWidget(qr_container, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        info_box = QGroupBox(tr("qr_manual"))
-        info_box.setStyleSheet("QGroupBox { border: 1px solid #4a151b; margin-top: 8px; padding-top: 10px; font-size: 12px; color: #b8ad9e; }")
+        info_box = QFrame()
+        info_box.setObjectName("qrInfoBox")
         ib_layout = QVBoxLayout(info_box)
+        ib_layout.setContentsMargins(14, 12, 14, 12)
         ib_layout.setSpacing(6)
 
+        manual_lbl = QLabel(tr("qr_manual"))
+        manual_lbl.setStyleSheet(f"font-size: 11px; color: {muted}; font-weight: 600;")
+        ib_layout.addWidget(manual_lbl)
+
         self.url_label = QLabel(f"http://{ip}:8888")
-        self.url_label.setStyleSheet("font-size: 13px; color: #66d9ff; font-weight: bold;")
+        self.url_label.setStyleSheet(f"font-size: 13px; color: {link_col}; font-weight: 700;")
         ib_layout.addWidget(self.url_label)
 
         pin_row = QHBoxLayout()
         pin_lbl = QLabel(f"PIN: {pin}")
-        pin_lbl.setStyleSheet("font-size: 16px; color: #e6b800; font-weight: bold;")
+        pin_lbl.setStyleSheet(f"font-size: 15px; color: {accent}; font-weight: 700; letter-spacing: 0.8px;")
         pin_row.addWidget(pin_lbl)
 
         btn_copy_url = QPushButton(tr("btn_copy_link"))
-        btn_copy_url.setStyleSheet("font-size: 11px; padding: 4px 8px;")
+        btn_copy_url.setStyleSheet("font-size: 11px; padding: 5px 10px;")
         btn_copy_url.clicked.connect(lambda: self.copy_link(full_url, btn_copy_url))
         pin_row.addStretch()
         pin_row.addWidget(btn_copy_url)
@@ -810,6 +1932,7 @@ class QRCodeDialog(QDialog):
         btn_close = QPushButton(tr("btn_close"))
         btn_close.clicked.connect(self.accept)
         layout.addWidget(btn_close, alignment=Qt.AlignmentFlag.AlignCenter)
+        apply_windows_titlebar_theme(self, is_dark=not is_light)
 
     def copy_link(self, url, btn):
         QApplication.clipboard().setText(url)
@@ -1134,7 +2257,25 @@ def launch_application(app_path):
                 elif shutil.which("steam"):
                     subprocess.Popen(["steam", app_path])
             elif os.path.exists(app_path):
-                if os.access(app_path, os.X_OK) and not os.path.isdir(app_path) and not app_path.endswith(".desktop"):
+                if app_path.lower().endswith(".desktop"):
+                    if shutil.which("gio"):
+                        subprocess.Popen(["gio", "launch", app_path])
+                    elif shutil.which("kioclient"):
+                        subprocess.Popen(["kioclient", "exec", app_path])
+                    elif shutil.which("kioclient5"):
+                        subprocess.Popen(["kioclient5", "exec", app_path])
+                    else:
+                        exec_cmd = None
+                        with open(app_path, "r", encoding="utf-8", errors="ignore") as f:
+                            for line in f:
+                                if line.startswith("Exec="):
+                                    exec_cmd = line.split("=", 1)[1].strip()
+                                    break
+                        if exec_cmd:
+                            parts = [p for p in shlex.split(exec_cmd) if not p.startswith("%")]
+                            if parts:
+                                subprocess.Popen(parts)
+                elif os.access(app_path, os.X_OK) and not os.path.isdir(app_path):
                     subprocess.Popen([app_path])
                 elif shutil.which("xdg-open"):
                     subprocess.Popen(["xdg-open", app_path])
@@ -1263,7 +2404,7 @@ def press_media_key(cmd):
             linux_media_control(cmd)
 
 def get_linux_media_track():
-    """Чтение текущего трека в Linux через playerctl (Spotify / MPRIS)."""
+    """Чтение текущего трека в Linux через playerctl или D-Bus MPRIS (Spotify / SteamOS)."""
     if shutil.which("playerctl"):
         try:
             result = subprocess.run(
@@ -1281,6 +2422,53 @@ def get_linux_media_track():
                 return "Воспроизведение"
         except Exception:
             pass
+
+    if shutil.which("dbus-send"):
+        try:
+            st_res = subprocess.run(
+                [
+                    "dbus-send", "--session", "--print-reply",
+                    "--dest=org.mpris.MediaPlayer2.spotify",
+                    "/org/mpris/MediaPlayer2",
+                    "org.freedesktop.DBus.Properties.Get",
+                    "string:org.mpris.MediaPlayer2.Player",
+                    "string:PlaybackStatus"
+                ],
+                capture_output=True, text=True, timeout=1.0
+            )
+            if st_res.returncode == 0:
+                status_m = re.search(r'string\s+"([^"]+)"', st_res.stdout)
+                status = status_m.group(1).lower() if status_m else ""
+                if status == "paused":
+                    return "На паузе"
+
+                meta_res = subprocess.run(
+                    [
+                        "dbus-send", "--session", "--print-reply",
+                        "--dest=org.mpris.MediaPlayer2.spotify",
+                        "/org/mpris/MediaPlayer2",
+                        "org.freedesktop.DBus.Properties.Get",
+                        "string:org.mpris.MediaPlayer2.Player",
+                        "string:Metadata"
+                    ],
+                    capture_output=True, text=True, timeout=1.0
+                )
+                if meta_res.returncode == 0:
+                    meta_out = meta_res.stdout
+                    artist_block = re.search(r'string\s+"xesam:artist"\s+variant\s+array\s+\[(.*?)\]', meta_out, re.S)
+                    artists = re.findall(r'string\s+"((?:\\.|[^"\\])*)"', artist_block.group(1)) if artist_block else []
+                    title_m = re.search(r'string\s+"xesam:title"\s+variant\s+string\s+"((?:\\.|[^"\\])*)"', meta_out)
+                    artist_str = ", ".join(a.replace('\\"', '"') for a in artists if a)
+                    title_str = title_m.group(1).replace('\\"', '"') if title_m else ""
+                    if artist_str and title_str:
+                        return f"{artist_str} - {title_str}"
+                    elif title_str:
+                        return title_str
+                if status == "playing":
+                    return "Воспроизведение"
+        except Exception:
+            pass
+
     return "Spotify не запущен"
 
 _cached_spotify_pids = set()
@@ -1335,11 +2523,108 @@ def get_spotify_track():
     user32.EnumWindows(WNDENUMPROC(enum_windows_proc), 0)
     return found_title if found_title else "На паузе"
 
+_temp_cache = (None, None)
+_last_temp_time = 0.0
+
+def get_system_temperatures():
+    """Кроссплатформенное чтение температур CPU и GPU (с кэшем на 4 сек)."""
+    global _temp_cache, _last_temp_time
+    now = time.time()
+    if now - _last_temp_time < 4.0:
+        return _temp_cache
+
+    cpu_t = None
+    gpu_t = None
+
+    if IS_LINUX:
+        try:
+            temps = psutil.sensors_temperatures() or {}
+            for key in ("k10temp", "coretemp", "zenpower", "cpu_thermal", "acpitz"):
+                entries = temps.get(key)
+                if entries:
+                    vals = [e.current for e in entries if e.current and 0 < e.current < 130]
+                    if vals:
+                        cpu_t = int(round(max(vals)))
+                        break
+            for key in ("amdgpu", "radeon", "nouveau", "nvidia"):
+                entries = temps.get(key)
+                if entries:
+                    vals = [e.current for e in entries if e.current and 0 < e.current < 130]
+                    if vals:
+                        gpu_t = int(round(max(vals)))
+                        break
+        except Exception:
+            pass
+    elif IS_WINDOWS:
+        no_win = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+        if shutil.which("nvidia-smi"):
+            try:
+                res = subprocess.run(
+                    ["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
+                    capture_output=True, text=True, timeout=1.0, creationflags=no_win
+                )
+                if res.returncode == 0 and res.stdout.strip():
+                    val = float(res.stdout.strip().splitlines()[0].strip())
+                    if 0 < val < 130:
+                        gpu_t = int(round(val))
+            except Exception:
+                pass
+        try:
+            res = subprocess.run(
+                [
+                    "powershell", "-NoProfile", "-Command",
+                    "(Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | Select-Object -First 1).CurrentTemperature"
+                ],
+                capture_output=True, text=True, timeout=1.5, creationflags=no_win
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                raw_k = float(res.stdout.strip().splitlines()[0].strip())
+                c_val = (raw_k / 10.0) - 273.15
+                if 0 < c_val < 130:
+                    cpu_t = int(round(c_val))
+        except Exception:
+            pass
+
+    _temp_cache = (cpu_t, gpu_t)
+    _last_temp_time = now
+    return _temp_cache
+
+_last_net_io = None
+_last_net_time = 0.0
+
+def _fmt_net_speed(bps):
+    if bps >= 1048576:
+        return f"{bps / 1048576.0:.1f}M"
+    elif bps >= 1024:
+        return f"{bps / 1024.0:.0f}K"
+    return "0K"
+
+def get_network_speed_text():
+    """Возвращает текущую скорость скачивания и отдачи (↓ / ↑)."""
+    global _last_net_io, _last_net_time
+    try:
+        now = time.time()
+        cur = psutil.net_io_counters()
+        if not cur:
+            return "↓ 0K  ↑ 0K"
+        if _last_net_io is None or now <= _last_net_time:
+            _last_net_io = cur
+            _last_net_time = now
+            return "↓ 0K  ↑ 0K"
+        dt = max(0.2, now - _last_net_time)
+        down_bps = max(0.0, (cur.bytes_recv - _last_net_io.bytes_recv) / dt)
+        up_bps = max(0.0, (cur.bytes_sent - _last_net_io.bytes_sent) / dt)
+        _last_net_io = cur
+        _last_net_time = now
+        return f"↓ {_fmt_net_speed(down_bps)}  ↑ {_fmt_net_speed(up_bps)}"
+    except Exception:
+        return "↓ 0K  ↑ 0K"
+
 def collect_system_metrics():
     """Сбор всех метрик в фоновом потоке без блокировки интерфейса (кроссплатформенно)."""
     cpu_usage = round(psutil.cpu_percent(), 1)
     ram_usage = round(psutil.virtual_memory().percent, 1)
-    disk_path = '/' if IS_LINUX else 'C:\\'
+    disk_path = ('/home' if os.path.exists('/home') else '/') if IS_LINUX else 'C:\\'
     disk_usage = round(psutil.disk_usage(disk_path).percent, 1)
 
     uptime_sec = int(time.time() - psutil.boot_time())
@@ -1348,12 +2633,35 @@ def collect_system_metrics():
     uptime_str = f"{hours}ч {minutes}м"
 
     spotify_now = get_spotify_track()
+
+    bat_pct = -1
+    bat_plugged = True
+    bat_secs = -1
+    try:
+        bat = psutil.sensors_battery()
+        if bat is not None:
+            bat_pct = round(bat.percent, 1)
+            bat_plugged = bool(bat.power_plugged)
+            if bat.secsleft is not None and bat.secsleft > 0 and bat.secsleft != psutil.POWER_TIME_UNLIMITED:
+                bat_secs = int(bat.secsleft)
+    except Exception:
+        pass
+
+    cpu_t, gpu_t = get_system_temperatures()
+    net_text = get_network_speed_text()
+
     return {
         "action": "telemetry",
         "cpu": cpu_usage,
         "ram": ram_usage,
         "disk": disk_usage,
         "uptime": uptime_str,
+        "battery": bat_pct,
+        "battery_plugged": bat_plugged,
+        "battery_secs": bat_secs,
+        "temp_cpu": cpu_t,
+        "temp_gpu": gpu_t,
+        "net_text": net_text,
         "spotify": spotify_now
     }
 
@@ -1519,7 +2827,11 @@ async def ws_handler(websocket):
                     auth_ok_msg = json.dumps({
                         "action": "auth_ok",
                         "theme": current_theme,
+                        "font": APP_CONFIG.get("font", "auto"),
                         "lang": current_lang,
+                        "dimmer": APP_CONFIG.get("dimmer", 100),
+                        "oled_shift": bool(APP_CONFIG.get("oled_shift", False)),
+                        "oled_black": bool(APP_CONFIG.get("oled_black", False)),
                         "translations": lang_dict.get("web", {}),
                         "theme_titles": lang_dict.get("theme_titles", {}).get(current_theme, {})
                     }, ensure_ascii=False)
@@ -1612,9 +2924,12 @@ class CultWidgetCard(QGraphicsRectItem):
     SNAP_DIST = 8
 
     def __init__(self, w_type, title, value_text, accent_color, width=185, height=90,
-                 app_id=None, app_path=None, media_file=None):
+                 app_id=None, app_path=None, media_file=None, page=0,
+                 custom_title=None, custom_color=None, custom_bg=None,
+                 show_seconds=True, show_date=False):
         super().__init__(0, 0, width, height)
         self.w_type = w_type
+        self.page = int(page) if page is not None else 0
         self.card_title = title
         self.label_text = value_text
         self.accent_color = accent_color
@@ -1623,7 +2938,13 @@ class CultWidgetCard(QGraphicsRectItem):
         self.app_id = app_id
         self.app_path = app_path
         self.media_file = media_file
+        self.custom_title = custom_title or None
+        self.custom_color = custom_color or None
+        self.custom_bg = custom_bg or None
+        self.show_seconds = bool(show_seconds) if show_seconds is not None else True
+        self.show_date = bool(show_date)
         self.is_resizing = False
+        self._pre_drag_state = None
         self.movie = None
         self.static_pixmap = None
 
@@ -1637,7 +2958,9 @@ class CultWidgetCard(QGraphicsRectItem):
         current_theme_id = APP_CONFIG.get("theme", "cult")
         theme_cfg = THEMES.get(current_theme_id, THEMES["cult"])
         accents = theme_cfg.get("accents", {})
-        if w_type in accents:
+        if self.custom_color:
+            self.accent_color = self.custom_color
+        elif w_type in accents:
             accent_color = accents[w_type]
             self.accent_color = accent_color
 
@@ -1650,23 +2973,49 @@ class CultWidgetCard(QGraphicsRectItem):
             self.setZValue(100)
         else:
             bg_color = theme_cfg["card_bg"]
+            border_color = self.accent_color
             if current_theme_id == "cult":
                 if w_type == "spotify": bg_color = "#152119"
                 elif w_type == "launcher": bg_color = "#2b1419"
             elif current_theme_id == "stardew":
-                if w_type == "launcher": bg_color = "#e6d3a5"
-                elif w_type == "spotify": bg_color = "#e8dbb7"
+                border_color = "#8c5826"
+                if w_type == "launcher": bg_color = "#e6d3a5"; border_color = "#b87333"
+                elif w_type == "spotify": bg_color = "#e8dbb7"; border_color = "#2e7d32"
             elif current_theme_id == "twilight":
                 if w_type == "launcher": bg_color = "#2a2538"
+                elif w_type in ("clock", "image"): border_color = "#3b354d"
+            elif current_theme_id == "crimson":
+                border_color = "#38383d"
+                if w_type == "launcher":
+                    bg_color = "#321d1a"
+                    border_color = "#ef442c"
+            elif current_theme_id == "minecraft":
+                border_color = "#555555"
+                if w_type == "launcher":
+                    bg_color = "#3c8527"
+                    border_color = "#6cc349"
+            elif current_theme_id == "eclipse":
+                border_color = "#262938"
+                if w_type == "launcher":
+                    bg_color = "#221814"
+                    border_color = "#ea7b35"
+            if self.custom_bg:
+                bg_color = self.custom_bg
+            if self.custom_color:
+                border_color = self.custom_color
             self.setBrush(QBrush(QColor(bg_color)))
-            self.setPen(QPen(QColor(self.accent_color), 2))
+            self.setPen(QPen(QColor(border_color), 2 if current_theme_id not in ("crimson", "eclipse") else 1.5))
             self.setZValue(1)
         
         self.setFlag(self.GraphicsItemFlag.ItemIsMovable)
         self.setFlag(self.GraphicsItemFlag.ItemIsSelectable)
         self.setFlag(self.GraphicsItemFlag.ItemSendsGeometryChanges)
+        self.setFlag(self.GraphicsItemFlag.ItemClipsChildrenToShape, True)
         
         text_color = theme_cfg["card_text"]
+        is_minimal_theme = current_theme_id in ("twilight", "crimson", "eclipse")
+        effective_title = self.custom_title if self.custom_title else title
+        title_display = effective_title if (is_minimal_theme or self.custom_title) else f"✦ {effective_title}"
 
         if w_type == "image" and media_file:
             self.pixmap_item = QGraphicsPixmapItem(self)
@@ -1687,44 +3036,60 @@ class CultWidgetCard(QGraphicsRectItem):
             self.title_item = QGraphicsTextItem("🔔", self)
             self.title_item.setDefaultTextColor(QColor("#e6b800"))
         elif w_type in ("spotify", "volume"):
-            self.title_item = QGraphicsTextItem(f"✦ {title}", self)
+            self.title_item = QGraphicsTextItem(title_display, self)
             self.title_item.setDefaultTextColor(QColor(self.accent_color))
             if w_type == "spotify":
                 self.track_item = QGraphicsTextItem("♪ Исполнитель - Трек", self)
                 self.track_item.setDefaultTextColor(QColor(text_color))
             
-            btn_labels = ["⏮", "⏯", "⏭"] if w_type == "spotify" else ["🔉-", "🔇", "🔊+"]
+            if is_minimal_theme or IS_LINUX:
+                btn_labels = ["◄◄", "►❚❚", "►►"] if w_type == "spotify" else ["−", "MUTE", "+"]
+            else:
+                btn_labels = ["⏮", "⏯", "⏭"] if w_type == "spotify" else ["🔉-", "🔇", "🔊+"]
             self.mini_boxes = []
             self.mini_texts = []
+            box_bg = "#d8c49d" if current_theme_id == "stardew" else ("#1b1826" if current_theme_id == "twilight" else ("#1c1c1f" if current_theme_id == "crimson" else "#241d24"))
+            box_border = "#8c5826" if current_theme_id == "stardew" else ("#3b354d" if current_theme_id == "twilight" else ("#3a3a40" if current_theme_id == "crimson" else self.accent_color))
+            box_txt = "#3e2410" if current_theme_id == "stardew" else ("#e6e4f0" if current_theme_id == "twilight" else ("#f5f5f5" if current_theme_id == "crimson" else "#f2ebd9"))
             for lbl in btn_labels:
                 box = QGraphicsRectItem(self)
-                box_bg = "#d8c49d" if current_theme_id == "stardew" else "#241d24"
                 box.setBrush(QBrush(QColor(box_bg)))
-                box.setPen(QPen(QColor(self.accent_color), 1))
+                box.setPen(QPen(QColor(box_border), 1))
                 txt = QGraphicsTextItem(lbl, box)
-                txt.setDefaultTextColor(QColor("#3e2410" if current_theme_id == "stardew" else "#f2ebd9"))
+                txt.setDefaultTextColor(QColor(box_txt))
                 self.mini_boxes.append(box)
                 self.mini_texts.append(txt)
+        elif w_type == "clock":
+            self.title_item = QGraphicsTextItem(self.custom_title or "", self)
+            self.title_item.setDefaultTextColor(QColor(self.accent_color))
+            self.title_item.setVisible(bool(self.custom_title))
+            clk_txt = "12:00:00" if self.show_seconds else "12:00"
+            self.val_item = QGraphicsTextItem(clk_txt, self)
+            self.val_item.setDefaultTextColor(QColor(text_color))
+            self.date_item = QGraphicsTextItem("27.12", self)
+            self.date_item.setDefaultTextColor(QColor(self.accent_color))
+            self.date_item.setVisible(self.show_date)
         else:
-            self.title_item = QGraphicsTextItem(f"✦ {title}", self)
+            self.title_item = QGraphicsTextItem(title_display, self)
             self.title_item.setDefaultTextColor(QColor(self.accent_color))
             
             self.val_item = QGraphicsTextItem(value_text, self)
             self.val_item.setDefaultTextColor(QColor(text_color))
             
-            if w_type in ("cpu", "ram", "disk"):
+            if w_type in ("cpu", "ram", "disk", "battery", "temp"):
                 self.bar_bg = QGraphicsRectItem(self)
-                bar_bg_color = "#d8c49d" if current_theme_id == "stardew" else "#2e262e"
+                bar_bg_color = "#d8c49d" if current_theme_id == "stardew" else ("#171520" if current_theme_id == "twilight" else ("#18181a" if current_theme_id == "crimson" else "#2e262e"))
                 self.bar_bg.setBrush(QBrush(QColor(bar_bg_color)))
                 self.bar_bg.setPen(QPen(Qt.PenStyle.NoPen))
                 
                 self.bar_fill = QGraphicsRectItem(self)
-                self.bar_fill.setBrush(QBrush(QColor(self.accent_color)))
+                bar_fill_color = "#f5f5f5" if (current_theme_id == "crimson" and w_type == "battery") else self.accent_color
+                self.bar_fill.setBrush(QBrush(QColor(bar_fill_color)))
                 self.bar_fill.setPen(QPen(Qt.PenStyle.NoPen))
 
         self.grip_item = QGraphicsTextItem("◢", self)
         self.grip_item.setFont(QFont("Arial", 10, QFont.Weight.Bold))
-        self.grip_item.setDefaultTextColor(QColor("#e6b800"))
+        self.grip_item.setDefaultTextColor(QColor("#ef442c" if current_theme_id == "crimson" else ("#9b72f3" if current_theme_id == "twilight" else "#e6b800")))
 
         self.update_inner_layout()
 
@@ -1732,27 +3097,65 @@ class CultWidgetCard(QGraphicsRectItem):
         if self.w_type == "notify_anchor":
             return
         theme_cfg = THEMES.get(theme_name, THEMES["cult"])
+        accents = theme_cfg.get("accents", {})
+        if self.custom_color:
+            self.accent_color = self.custom_color
+        elif self.w_type in accents:
+            self.accent_color = accents[self.w_type]
+
         bg_color = theme_cfg["card_bg"]
+        border_color = self.accent_color
         if theme_name == "cult":
             if self.w_type == "spotify": bg_color = "#152119"
             elif self.w_type == "launcher": bg_color = "#2b1419"
         elif theme_name == "stardew":
-            if self.w_type == "launcher": bg_color = "#e6d3a5"
-            elif self.w_type == "spotify": bg_color = "#e8dbb7"
+            border_color = "#8c5826"
+            if self.w_type == "launcher": bg_color = "#e6d3a5"; border_color = "#b87333"
+            elif self.w_type == "spotify": bg_color = "#e8dbb7"; border_color = "#2e7d32"
         elif theme_name == "twilight":
             if self.w_type == "launcher": bg_color = "#2a2538"
+            elif self.w_type in ("clock", "image"): border_color = "#3b354d"
+        elif theme_name == "crimson":
+            border_color = "#38383d"
+            if self.w_type == "launcher":
+                bg_color = "#321d1a"
+                border_color = "#ef442c"
+        elif theme_name == "minecraft":
+            border_color = "#555555"
+            if self.w_type == "launcher":
+                bg_color = "#3c8527"
+                border_color = "#6cc349"
+        elif theme_name == "eclipse":
+            border_color = "#262938"
+            if self.w_type == "launcher":
+                bg_color = "#221814"
+                border_color = "#ea7b35"
 
-        accents = theme_cfg.get("accents", {})
-        if self.w_type in accents:
-            self.accent_color = accents[self.w_type]
+        if self.custom_bg:
+            bg_color = self.custom_bg
+        if self.custom_color:
+            border_color = self.custom_color
 
         self.setBrush(QBrush(QColor(bg_color)))
-        self.setPen(QPen(QColor(self.accent_color), 2))
+        self.setPen(QPen(QColor(border_color), 2 if theme_name not in ("crimson", "eclipse") else 1.5))
 
+        is_minimal_theme = theme_name in ("twilight", "crimson", "eclipse")
         new_title = get_theme_title(self.w_type, theme_name, lang_name)
         if hasattr(self, 'title_item') and self.title_item:
-            self.title_item.setPlainText(f"✦ {new_title}")
+            if self.w_type == "clock":
+                self.title_item.setPlainText(self.custom_title or "")
+                self.title_item.setVisible(bool(self.custom_title))
+            else:
+                eff_title = self.custom_title if self.custom_title else new_title
+                self.title_item.setPlainText(eff_title if (is_minimal_theme or self.custom_title) else f"✦ {eff_title}")
             self.title_item.setDefaultTextColor(QColor(self.accent_color))
+        if hasattr(self, 'date_item') and self.date_item:
+            self.date_item.setDefaultTextColor(QColor(self.accent_color))
+            self.date_item.setVisible(self.show_date)
+        if self.w_type == "clock" and hasattr(self, 'val_item') and self.val_item:
+            self.val_item.setPlainText("12:00:00" if self.show_seconds else "12:00")
+        elif self.w_type == "launcher" and hasattr(self, 'val_item') and self.val_item:
+            self.val_item.setPlainText(self.label_text)
 
         text_color = theme_cfg["card_text"]
         if hasattr(self, 'val_item') and self.val_item:
@@ -1760,16 +3163,30 @@ class CultWidgetCard(QGraphicsRectItem):
         if hasattr(self, 'track_item') and self.track_item:
             self.track_item.setDefaultTextColor(QColor(text_color))
         if hasattr(self, 'bar_fill') and self.bar_fill:
-            self.bar_fill.setBrush(QBrush(QColor(self.accent_color)))
+            bar_fill_color = "#f5f5f5" if (theme_name == "crimson" and self.w_type == "battery") else self.accent_color
+            self.bar_fill.setBrush(QBrush(QColor(bar_fill_color)))
         if hasattr(self, 'bar_bg') and self.bar_bg:
-            self.bar_bg.setBrush(QBrush(QColor("#d8c49d" if theme_name == "stardew" else "#2e262e")))
+            bar_bg_color = "#d8c49d" if theme_name == "stardew" else ("#171520" if theme_name == "twilight" else ("#18181a" if theme_name == "crimson" else "#2e262e"))
+            self.bar_bg.setBrush(QBrush(QColor(bar_bg_color)))
         if hasattr(self, 'mini_boxes'):
+            box_bg = "#d8c49d" if theme_name == "stardew" else ("#1b1826" if theme_name == "twilight" else ("#1c1c1f" if theme_name == "crimson" else "#241d24"))
+            box_border = "#8c5826" if theme_name == "stardew" else ("#3b354d" if theme_name == "twilight" else ("#3a3a40" if theme_name == "crimson" else self.accent_color))
             for box in self.mini_boxes:
-                box.setPen(QPen(QColor(self.accent_color), 1))
-                box.setBrush(QBrush(QColor("#d8c49d" if theme_name == "stardew" else "#241d24")))
+                box.setPen(QPen(QColor(box_border), 1))
+                box.setBrush(QBrush(QColor(box_bg)))
         if hasattr(self, 'mini_texts'):
-            for txt in self.mini_texts:
-                txt.setDefaultTextColor(QColor("#3e2410" if theme_name == "stardew" else "#f2ebd9"))
+            if is_minimal_theme or IS_LINUX:
+                btn_labels = ["◄◄", "►❚❚", "►►"] if self.w_type == "spotify" else ["−", "MUTE", "+"]
+            else:
+                btn_labels = ["⏮", "⏯", "⏭"] if self.w_type == "spotify" else ["🔉-", "🔇", "🔊+"]
+            box_txt = "#3e2410" if theme_name == "stardew" else ("#e6e4f0" if theme_name == "twilight" else ("#f5f5f5" if theme_name == "crimson" else "#f2ebd9"))
+            for idx, txt in enumerate(self.mini_texts):
+                if idx < len(btn_labels):
+                    txt.setPlainText(btn_labels[idx])
+                txt.setDefaultTextColor(QColor(box_txt))
+        if hasattr(self, 'grip_item') and self.grip_item:
+            self.grip_item.setDefaultTextColor(QColor("#ef442c" if theme_name == "crimson" else ("#9b72f3" if theme_name == "twilight" else "#e6b800")))
+        self.update_inner_layout()
 
     def get_scene_bounds(self):
         if self.scene():
@@ -1843,8 +3260,22 @@ class CultWidgetCard(QGraphicsRectItem):
         oy = (self.card_h - scaled.height()) / 2
         self.pixmap_item.setPos(ox, oy)
 
+    def _fit_text_item(self, item, base_pt, max_w, bold=True, min_pt=6):
+        pt = max(min_pt, int(base_pt))
+        item.setFont(get_widget_qfont(pt, bold=bold))
+        if max_w <= 12:
+            return
+        w = item.boundingRect().width()
+        if w > max_w and w > 0:
+            pt = max(min_pt, int(pt * (max_w / w) * 0.96))
+            item.setFont(get_widget_qfont(pt, bold=bold))
+            while pt > min_pt and item.boundingRect().width() > max_w:
+                pt -= 1
+                item.setFont(get_widget_qfont(pt, bold=bold))
+
     def update_inner_layout(self):
         self.setRect(0, 0, self.card_w, self.card_h)
+        max_text_w = max(20, self.card_w - 16)
 
         if self.w_type == "image":
             if self.movie:
@@ -1861,18 +3292,18 @@ class CultWidgetCard(QGraphicsRectItem):
                 self.pixmap_item.setPos(ox, oy)
         elif self.w_type == "notify_anchor":
             self.circle_preview.setRect(4, 4, self.card_w - 8, self.card_h - 8)
-            pt = max(12, min(28, int(self.card_h * 0.28)))
+            pt = max(12, min(200, int(self.card_h * 0.28)))
             self.title_item.setFont(QFont("Georgia", pt))
             br = self.title_item.boundingRect()
             self.title_item.setPos((self.card_w - br.width()) / 2, (self.card_h - br.height()) / 2)
         elif self.w_type in ("spotify", "volume"):
-            title_pt = max(8, min(13, int(self.card_h * 0.11)))
-            self.title_item.setFont(QFont("Georgia", title_pt, QFont.Weight.Bold))
+            title_pt = max(8, min(120, int(self.card_h * 0.11)))
+            self._fit_text_item(self.title_item, title_pt, max_text_w, bold=True, min_pt=6)
             self.title_item.setPos(8, 4)
 
             if self.w_type == "spotify":
-                tr_pt = max(8, min(14, int(self.card_h * 0.12)))
-                self.track_item.setFont(QFont("Georgia", tr_pt))
+                tr_pt = max(8, min(120, int(self.card_h * 0.12)))
+                self._fit_text_item(self.track_item, tr_pt, max_text_w, bold=False, min_pt=6)
                 self.track_item.setPos(8, int(self.card_h * 0.25))
                 btn_y = int(self.card_h * 0.52)
             else:
@@ -1882,28 +3313,75 @@ class CultWidgetCard(QGraphicsRectItem):
             total_inner_w = max(60, self.card_w - 16)
             gap = 5
             btn_w = max(18, (total_inner_w - gap * 2) / 3.0)
-            btn_pt = max(9, min(18, int(btn_h * 0.38)))
+            btn_pt = max(8, min(150, int(btn_h * 0.38)))
 
+            mini_font_family = "DejaVu Sans" if IS_LINUX else "Segoe UI Emoji"
             for i, (box, txt) in enumerate(zip(self.mini_boxes, self.mini_texts)):
                 bx = 8 + i * (btn_w + gap)
                 box.setRect(bx, btn_y, btn_w, btn_h)
-                txt.setFont(QFont("Segoe UI Emoji", btn_pt, QFont.Weight.Bold))
+                cur_pt = btn_pt
+                txt.setFont(QFont(mini_font_family, cur_pt, QFont.Weight.Bold))
+                while cur_pt > 6 and txt.boundingRect().width() > (btn_w - 6):
+                    cur_pt -= 1
+                    txt.setFont(QFont(mini_font_family, cur_pt, QFont.Weight.Bold))
                 tbr = txt.boundingRect()
                 txt.setPos(bx + (btn_w - tbr.width()) / 2, btn_y + (btn_h - tbr.height()) / 2)
+        elif self.w_type == "clock":
+            has_hdr = bool(self.custom_title)
+            has_dt = bool(self.show_date)
+            self.val_item.setPlainText("12:00:00" if self.show_seconds else "12:00")
+
+            hdr_h = 0
+            if hasattr(self, 'title_item') and self.title_item:
+                self.title_item.setVisible(has_hdr)
+                if has_hdr:
+                    hdr_pt = max(8, min(110, int(self.card_h * 0.14)))
+                    self._fit_text_item(self.title_item, hdr_pt, max_text_w, bold=True, min_pt=6)
+                    hbr = self.title_item.boundingRect()
+                    hdr_h = hbr.height()
+
+            h_mult = 0.42 if (has_hdr or has_dt) else 0.56
+            w_mult = 0.26 if not self.show_seconds else 0.17
+            val_pt = max(16, min(360, min(int(self.card_h * h_mult), int(self.card_w * w_mult))))
+            self._fit_text_item(self.val_item, val_pt, max_text_w, bold=True, min_pt=8)
+            vbr = self.val_item.boundingRect()
+
+            dt_h = 0
+            if hasattr(self, 'date_item') and self.date_item:
+                self.date_item.setVisible(has_dt)
+                if has_dt:
+                    dt_pt = max(10, min(120, int(self.card_h * 0.18)))
+                    self._fit_text_item(self.date_item, dt_pt, max_text_w, bold=False, min_pt=7)
+                    dbr = self.date_item.boundingRect()
+                    dt_h = dbr.height()
+
+            total_h = (hdr_h if has_hdr else 0) + vbr.height() + (dt_h if has_dt else 0)
+            cur_y = max(2.0, (self.card_h - total_h) / 2.0)
+            if has_hdr and hasattr(self, 'title_item') and self.title_item:
+                hbr = self.title_item.boundingRect()
+                self.title_item.setPos((self.card_w - hbr.width()) / 2.0, cur_y)
+                cur_y += hbr.height() * 0.85
+            self.val_item.setPos((self.card_w - vbr.width()) / 2.0, cur_y)
+            cur_y += vbr.height() * 0.88
+            if has_dt and hasattr(self, 'date_item') and self.date_item:
+                dbr = self.date_item.boundingRect()
+                self.date_item.setPos((self.card_w - dbr.width()) / 2.0, cur_y)
         else:
-            title_pt = max(8, min(13, int(self.card_h * 0.11)))
-            self.title_item.setFont(QFont("Georgia", title_pt, QFont.Weight.Bold))
+            title_pt = max(8, min(120, int(self.card_h * 0.11)))
+            self._fit_text_item(self.title_item, title_pt, max_text_w, bold=True, min_pt=6)
             self.title_item.setPos(8, 5)
 
             if self.w_type == "launcher":
-                val_pt = max(11, min(24, int(self.card_h * 0.22)))
+                val_pt = max(11, min(220, int(self.card_h * 0.22)))
+            elif self.w_type == "network":
+                val_pt = max(10, min(200, int(self.card_h * 0.20)))
             else:
-                val_pt = max(14, min(36, int(self.card_h * 0.24)))
+                val_pt = max(14, min(280, int(self.card_h * 0.24)))
 
-            self.val_item.setFont(QFont("Georgia", val_pt, QFont.Weight.Bold))
+            self._fit_text_item(self.val_item, val_pt, max_text_w, bold=True, min_pt=7)
             self.val_item.setPos(8, int(self.card_h * 0.28))
 
-            if self.w_type in ("cpu", "ram", "disk"):
+            if self.w_type in ("cpu", "ram", "disk", "battery", "temp"):
                 bar_h = max(6, int(self.card_h * 0.09))
                 bar_y = self.card_h - bar_h - 10
                 bar_w = max(20, self.card_w - 20)
@@ -1913,6 +3391,14 @@ class CultWidgetCard(QGraphicsRectItem):
         self.grip_item.setPos(self.card_w - 18, self.card_h - 20)
 
     def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.RightButton:
+            event.accept()
+            return
+        self._pre_drag_state = (int(self.x()), int(self.y()), int(self.card_w), int(self.card_h))
+        if self.scene() and hasattr(self.scene(), "editor_ref") and self.scene().editor_ref:
+            self._pre_drag_snapshot = self.scene().editor_ref.build_layout_list()
+        else:
+            self._pre_drag_snapshot = None
         pos = event.pos()
         if pos.x() >= self.card_w - 20 and pos.y() >= self.card_h - 20:
             self.is_resizing = True
@@ -1964,13 +3450,65 @@ class CultWidgetCard(QGraphicsRectItem):
     def mouseReleaseEvent(self, event):
         self._drag_snap_x = None
         self._drag_snap_y = None
+        was_resizing = self.is_resizing
         if self.is_resizing:
             self.is_resizing = False
             event.accept()
+        else:
+            if self.scene() and hasattr(self.scene(), "clear_guides"):
+                self.scene().clear_guides()
+            super().mouseReleaseEvent(event)
+
+        cur_state = (int(self.x()), int(self.y()), int(self.card_w), int(self.card_h))
+        if self._pre_drag_state and cur_state != self._pre_drag_state:
+            if self.scene() and hasattr(self.scene(), "editor_ref") and self.scene().editor_ref:
+                if getattr(self, "_pre_drag_snapshot", None) is not None:
+                    self.scene().editor_ref.push_undo_snapshot(self._pre_drag_snapshot)
+        self._pre_drag_state = None
+        self._pre_drag_snapshot = None
+
+    def contextMenuEvent(self, event):
+        editor = self.scene().editor_ref if (self.scene() and hasattr(self.scene(), "editor_ref")) else None
+        if not editor:
             return
-        if self.scene() and hasattr(self.scene(), "clear_guides"):
-            self.scene().clear_guides()
-        super().mouseReleaseEvent(event)
+        self.scene().clearSelection()
+        self.setSelected(True)
+
+        menu = QMenu()
+        is_light = (APP_CONFIG.get("ui_mode", "dark") == "light")
+        if is_light:
+            menu.setStyleSheet("""
+                QMenu { background-color: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 7px; padding: 4px; font-family: "Segoe UI", sans-serif; font-size: 12px; }
+                QMenu::item { padding: 6px 18px 6px 12px; border-radius: 5px; }
+                QMenu::item:selected { background-color: #fff7ed; color: #b91c1c; }
+                QMenu::separator { height: 1px; background-color: #e2e8f0; margin: 4px 6px; }
+            """)
+        else:
+            menu.setStyleSheet("""
+                QMenu { background-color: #161622; color: #edf0f7; border: 1px solid #2b2638; border-radius: 7px; padding: 4px; font-family: "Segoe UI", sans-serif; font-size: 12px; }
+                QMenu::item { padding: 6px 18px 6px 12px; border-radius: 5px; }
+                QMenu::item:selected { background-color: #2c1d22; color: #fbbf24; }
+                QMenu::separator { height: 1px; background-color: #262133; margin: 4px 6px; }
+            """)
+
+        act_edit = None
+        if self.w_type not in ("notify_anchor", "image"):
+            act_edit = menu.addAction("⚙  Настроить виджет…" if APP_CONFIG.get("language", "ru") == "ru" else "⚙  Customize Widget…")
+        act_dup = None
+        if self.w_type != "notify_anchor":
+            act_dup = menu.addAction("📋  Дублировать (Ctrl+D)" if APP_CONFIG.get("language", "ru") == "ru" else "📋  Duplicate (Ctrl+D)")
+        menu.addSeparator()
+        act_del = menu.addAction("🗑  Удалить (Del)" if APP_CONFIG.get("language", "ru") == "ru" else "🗑  Delete (Del)")
+
+        chosen = menu.exec(event.screenPos())
+        if chosen is None:
+            return
+        if chosen == act_edit:
+            editor.customize_widget_card(self)
+        elif chosen == act_dup:
+            editor.duplicate_selected_widgets()
+        elif chosen == act_del:
+            editor.delete_selected_widgets()
 
     def itemChange(self, change, value):
         if change == self.GraphicsItemChange.ItemPositionChange:
@@ -2037,53 +3575,137 @@ class AltarGraphicsScene(QGraphicsScene):
             self.removeItem(self.guide_h)
             self.guide_h = None
 
+def normalize_canvas_size(w, h):
+    """Пропорционально сжимает сверхбольшие разрешения к удобной базе редактора, сохраняя соотношение сторон."""
+    if max(w, h) <= 1050:
+        return w, h
+    long_side = max(w, h)
+    short_side = min(w, h)
+    ratio = long_side / float(max(1, short_side))
+    target_short = 360 if ratio >= 1.65 else 600
+    scale = target_short / float(short_side)
+    if long_side * scale > 1024:
+        scale = 1024.0 / float(long_side)
+    nw = max(240, int(round(w * scale)))
+    nh = max(240, int(round(h * scale)))
+    return nw, nh
+
+class AltarGraphicsView(QGraphicsView):
+    """Холст редактора с автоматическим вписыванием любого разрешения и закруглёнными краями экрана."""
+    def __init__(self, scene, parent=None):
+        super().__init__(scene, parent)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+    def fit_canvas(self):
+        if not self.scene():
+            return
+        r = self.scene().sceneRect()
+        if r.width() > 0 and r.height() > 0:
+            self.fitInView(r.adjusted(-2, -2, 2, 2), Qt.AspectRatioMode.KeepAspectRatio)
+
+    def drawForeground(self, painter, rect):
+        super().drawForeground(painter, rect)
+        if not self.scene():
+            return
+        r = self.scene().sceneRect()
+        if r.width() <= 0 or r.height() <= 0:
+            return
+        is_light = (APP_CONFIG.get("ui_mode", "dark") == "light")
+        bg_col = QColor("#d7dbe2" if is_light else "#0e1017")
+        cur_t = APP_CONFIG.get("theme", "cult")
+        theme_border = THEMES.get(cur_t, THEMES["cult"]).get("border", "#262938")
+        frame_col = QColor("#b0b7c6" if is_light else theme_border)
+
+        rad = max(4.0, min(r.width(), r.height()) * 0.016)
+        screen_path = QPainterPath()
+        screen_path.addRoundedRect(r, rad, rad)
+
+        outer_rect = rect.united(r).adjusted(-40, -40, 40, 40)
+        outer_path = QPainterPath()
+        outer_path.addRect(outer_rect)
+        mask_path = outer_path.subtracted(screen_path)
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(bg_col))
+        painter.drawPath(mask_path)
+
+        pen = QPen(frame_col, 1.5)
+        pen.setCosmetic(True)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(screen_path)
+        painter.restore()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit_canvas()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.fit_canvas()
+
 # --- ОКНО "О ПРОЕКТЕ" ---
 class AboutDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr("about_title"))
-        self.setFixedSize(460, 420)
-        cur_theme = APP_CONFIG.get("theme", "cult")
-        theme_cfg = THEMES.get(cur_theme, THEMES["cult"])
-        bg_col = "#120f12" if cur_theme == "cult" else ("#201712" if cur_theme == "stardew" else "#191722")
-        border_col = theme_cfg.get("border", "#8a1c1c")
-        btn_bg = "#8a1c1c" if cur_theme == "cult" else ("#8c5826" if cur_theme == "stardew" else "#9b72f3")
-        text_col = theme_cfg.get("card_text", "#f2ebd9")
-        header_col = "#d92b2b" if cur_theme == "cult" else ("#ffd966" if cur_theme == "stardew" else "#f45b84")
-        btn_text = "#f2ebd9" if cur_theme != "twilight" else "#ffffff"
+        self.setFixedSize(460, 390)
+        is_light = (APP_CONFIG.get("ui_mode", "dark") == "light")
+        bg = "#e4e7ed" if is_light else "#151822"
+        border = "#b8becb" if is_light else "#252b3d"
+        text = "#181c24" if is_light else "#edf0f7"
+        muted = "#474f5e" if is_light else "#b6c0d2"
+        accent = "#c2410c" if is_light else "#f59e0b"
+        btn_bg = "#dcdfe6" if is_light else "#1b1f2d"
+        btn_hover = "#efe0d4" if is_light else "#24293b"
 
         self.setStyleSheet(f"""
             QDialog {{
-                background-color: {bg_col};
-                color: {text_col};
-                font-family: Georgia;
-                border: 2px solid {border_col};
+                background-color: {bg};
+                color: {text};
+                font-family: "Segoe UI", Roboto, "Noto Sans", sans-serif;
             }}
             QLabel {{
-                color: {text_col};
+                color: {muted};
                 font-size: 13px;
-                line-height: 1.4;
+                background: transparent;
             }}
             QPushButton {{
                 background-color: {btn_bg};
-                color: {btn_text};
-                border: 1px solid {header_col};
-                padding: 8px 20px;
-                font-weight: bold;
-                border-radius: 3px;
+                color: {text};
+                border: 1px solid {border};
+                padding: 8px 18px;
+                font-weight: 600;
+                border-radius: 7px;
+                font-size: 12px;
             }}
             QPushButton:hover {{
-                opacity: 0.9;
+                background-color: {btn_hover};
+                border-color: {accent};
+                color: {accent};
+            }}
+            QPushButton#primaryBtn {{
+                background-color: {accent};
+                color: #ffffff;
+                border: none;
+            }}
+            QPushButton#primaryBtn:hover {{
+                background-color: #d97706;
+                color: #ffffff;
             }}
         """)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 18)
-        layout.setSpacing(12)
+        layout.setContentsMargins(24, 22, 24, 20)
+        layout.setSpacing(14)
 
-        title = QLabel(tr("about_heading"))
+        title = QLabel("♛  " + tr("about_heading"))
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet(f"color: {header_col}; font-size: 18px; font-weight: bold; letter-spacing: 2px;")
+        title.setStyleSheet(f"color: {text}; font-size: 19px; font-weight: 700;")
         layout.addWidget(title)
 
         story = QLabel(tr("about_text"))
@@ -2094,9 +3716,368 @@ class AboutDialog(QDialog):
 
         layout.addStretch()
 
+        btns_row = QHBoxLayout()
+        btns_row.setSpacing(10)
+        btn_guide = QPushButton("📖  " + tr("btn_guide"))
+        btn_guide.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_guide.clicked.connect(self.open_guide)
+
+        btn_gh = QPushButton("↗  " + tr("btn_github"))
+        btn_gh.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_gh.clicked.connect(lambda: webbrowser.open(GITHUB_URL))
+
         btn_close = QPushButton(tr("about_close"))
+        btn_close.setObjectName("primaryBtn")
+        btn_close.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_close.clicked.connect(self.accept)
-        layout.addWidget(btn_close, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        btns_row.addStretch()
+        btns_row.addWidget(btn_guide)
+        btns_row.addWidget(btn_gh)
+        btns_row.addWidget(btn_close)
+        btns_row.addStretch()
+        layout.addLayout(btns_row)
+        apply_windows_titlebar_theme(self, is_dark=not is_light)
+
+    def open_guide(self):
+        parent_ed = self.parent()
+        self.accept()
+        if parent_ed and hasattr(parent_ed, "show_onboarding"):
+            parent_ed.show_onboarding(force=True)
+
+# --- МАСТЕР ПЕРВОГО ЗАПУСКА (ИНСТРУКЦИЯ) ---
+class OnboardingDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("onb_window_title"))
+        self.setFixedSize(700, 560)
+        self.step_idx = 0
+        self.steps = [
+            ("onboarding/step1.png", "onb_s1_title", "onb_s1_desc"),
+            ("onboarding/step2.png", "onb_s2_title", "onb_s2_desc"),
+            ("onboarding/step3.png", "onb_s3_title", "onb_s3_desc"),
+            ("onboarding/step4.png", "onb_s4_title", "onb_s4_desc"),
+            ("onboarding/step5.png", "onb_s5_title", "onb_s5_desc"),
+        ]
+
+        is_light = (APP_CONFIG.get("ui_mode", "dark") == "light")
+        bg = "#e4e7ed" if is_light else "#14141e"
+        img_bg = "#d2d6df" if is_light else "#11111a"
+        border = "#b8becb" if is_light else "#272336"
+        text = "#181c24" if is_light else "#f8f1e5"
+        muted = "#474f5e" if is_light else "#b6c0d2"
+        accent = "#b91c1c" if is_light else "#eab308"
+        btn_bg = "#dcdfe6" if is_light else "#1c1c29"
+        btn_hover = "#efe0d4" if is_light else "#262538"
+
+        self.setStyleSheet(f"""
+            QDialog {{
+                background-color: {bg};
+                color: {text};
+                font-family: "Segoe UI", Roboto, "Noto Sans", sans-serif;
+            }}
+            QLabel {{ background: transparent; color: {text}; }}
+            QLabel#stepImg {{
+                background-color: {img_bg};
+                border: 1px solid {border};
+                border-radius: 10px;
+            }}
+            QPushButton {{
+                background-color: {btn_bg};
+                color: {text};
+                border: 1px solid {border};
+                border-radius: 7px;
+                padding: 7px 16px;
+                font-weight: 600;
+                font-size: 12px;
+            }}
+            QPushButton:hover {{
+                background-color: {btn_hover};
+                border-color: {accent};
+            }}
+            QPushButton#skipBtn {{
+                background-color: transparent;
+                border: none;
+                color: {muted};
+                padding: 7px 10px;
+            }}
+            QPushButton#skipBtn:hover {{
+                color: {text};
+            }}
+            QPushButton#primaryBtn {{
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #991b1b, stop:1 #dc2626);
+                color: #ffffff;
+                border: 1px solid #eab308;
+                padding: 8px 18px;
+                font-weight: 700;
+            }}
+            QPushButton#primaryBtn:hover {{
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #b91c1c, stop:1 #ef4444);
+            }}
+        """)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 18, 24, 18)
+        layout.setSpacing(12)
+
+        # Верхняя строка: шаг + индикатор точек
+        top_row = QHBoxLayout()
+        self.lbl_counter = QLabel()
+        self.lbl_counter.setStyleSheet(f"color: {accent}; font-size: 12px; font-weight: 700; letter-spacing: 0.6px;")
+        top_row.addWidget(self.lbl_counter)
+        top_row.addStretch()
+
+        self.dot_labels = []
+        for _ in self.steps:
+            d = QLabel("●")
+            d.setStyleSheet(f"color: {border}; font-size: 11px;")
+            top_row.addWidget(d)
+            self.dot_labels.append(d)
+        layout.addLayout(top_row)
+
+        self.lbl_title = QLabel()
+        self.lbl_title.setStyleSheet(f"color: {text}; font-size: 18px; font-weight: 700;")
+        layout.addWidget(self.lbl_title)
+
+        self.lbl_img = QLabel()
+        self.lbl_img.setObjectName("stepImg")
+        self.lbl_img.setFixedSize(652, 344)
+        self.lbl_img.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.lbl_img, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        self.lbl_desc = QLabel()
+        self.lbl_desc.setWordWrap(True)
+        self.lbl_desc.setTextFormat(Qt.TextFormat.RichText)
+        self.lbl_desc.setStyleSheet(f"color: {muted}; font-size: 13px; line-height: 1.4;")
+        self.lbl_desc.setMinimumHeight(58)
+        layout.addWidget(self.lbl_desc)
+
+        layout.addStretch()
+
+        nav_row = QHBoxLayout()
+        self.btn_skip = QPushButton(tr("onb_skip"))
+        self.btn_skip.setObjectName("skipBtn")
+        self.btn_skip.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_skip.clicked.connect(self.finish_onboarding)
+
+        self.btn_prev = QPushButton(tr("onb_prev"))
+        self.btn_prev.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_prev.clicked.connect(self.prev_step)
+
+        self.btn_next = QPushButton(tr("onb_next"))
+        self.btn_next.setObjectName("primaryBtn")
+        self.btn_next.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_next.clicked.connect(self.next_step)
+
+        nav_row.addWidget(self.btn_skip)
+        nav_row.addStretch()
+        nav_row.addWidget(self.btn_prev)
+        nav_row.addSpacing(6)
+        nav_row.addWidget(self.btn_next)
+        layout.addLayout(nav_row)
+
+        self._accent_col = accent
+        self._muted_col = border
+        self.render_step()
+        apply_windows_titlebar_theme(self, is_dark=not is_light)
+
+    def render_step(self):
+        img_rel, title_key, desc_key = self.steps[self.step_idx]
+        total = len(self.steps)
+        self.lbl_counter.setText("✦  " + tr("onb_step_fmt", cur=self.step_idx + 1, total=total))
+        self.lbl_title.setText(tr(title_key))
+        self.lbl_desc.setText(tr(desc_key))
+
+        for i, d in enumerate(self.dot_labels):
+            d.setStyleSheet(f"color: {self._accent_col if i == self.step_idx else self._muted_col}; font-size: {'13px' if i == self.step_idx else '10px'};")
+
+        img_path = get_resource_path(img_rel)
+        if os.path.exists(img_path):
+            pix = QPixmap(img_path)
+            if not pix.isNull():
+                self.lbl_img.setPixmap(pix.scaled(644, 336, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            else:
+                self.lbl_img.setText("")
+        else:
+            self.lbl_img.setText("")
+
+        self.btn_prev.setVisible(self.step_idx > 0)
+        is_last = (self.step_idx == total - 1)
+        self.btn_next.setText(tr("onb_done") if is_last else tr("onb_next"))
+
+    def prev_step(self):
+        if self.step_idx > 0:
+            self.step_idx -= 1
+            self.render_step()
+
+    def next_step(self):
+        if self.step_idx < len(self.steps) - 1:
+            self.step_idx += 1
+            self.render_step()
+        else:
+            self.finish_onboarding()
+
+    def finish_onboarding(self):
+        APP_CONFIG["onboarding_done"] = True
+        save_config(APP_CONFIG)
+        self.accept()
+
+    def closeEvent(self, event):
+        APP_CONFIG["onboarding_done"] = True
+        save_config(APP_CONFIG)
+        super().closeEvent(event)
+
+# --- ДИАЛОГ НАСТРОЙКИ ВИДЖЕТА (ПКМ) ---
+class WidgetSettingsDialog(QDialog):
+    def __init__(self, parent, card):
+        super().__init__(parent)
+        self.card = card
+        is_ru = (APP_CONFIG.get("language", "ru") == "ru")
+        self.setWindowTitle("Настройка виджета" if is_ru else "Customize Widget")
+        self.setFixedWidth(400)
+
+        is_light = (APP_CONFIG.get("ui_mode", "dark") == "light")
+        bg = "#e4e7ed" if is_light else "#151520"
+        card_bg = "#dcdfe6" if is_light else "#1c1c29"
+        border = "#b8becb" if is_light else "#2b2638"
+        text = "#181c24" if is_light else "#edf0f7"
+        muted = "#525969" if is_light else "#94a3b8"
+        accent = "#b91c1c" if is_light else "#eab308"
+
+        self.setStyleSheet(f"""
+            QDialog {{ background-color: {bg}; color: {text}; font-family: "Segoe UI", Roboto, sans-serif; }}
+            QLabel {{ color: {text}; background: transparent; font-size: 12px; }}
+            QLineEdit {{
+                background-color: {card_bg}; color: {text}; border: 1px solid {border};
+                border-radius: 6px; padding: 6px 9px; font-size: 13px;
+            }}
+            QLineEdit:focus {{ border-color: {accent}; }}
+            QCheckBox {{ color: {text}; background: transparent; font-size: 13px; spacing: 8px; }}
+            QPushButton {{
+                background-color: {card_bg}; color: {text}; border: 1px solid {border};
+                border-radius: 6px; padding: 6px 12px; font-weight: 600; font-size: 12px;
+            }}
+            QPushButton:hover {{ border-color: {accent}; }}
+            QPushButton#saveBtn {{
+                background-color: #b91c1c; color: #ffffff; border: 1px solid #eab308;
+            }}
+            QPushButton#saveBtn:hover {{ background-color: #dc2626; }}
+        """)
+
+        self.chosen_color = card.custom_color
+        self.chosen_bg = card.custom_bg
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(12)
+
+        hdr = QLabel(("⚙  Настройка виджета" if is_ru else "⚙  Customize Widget") + f" ({card.w_type.upper()})")
+        hdr.setStyleSheet(f"font-size: 15px; font-weight: 700; color: {text};")
+        layout.addWidget(hdr)
+
+        # Заголовок / Текст кнопки
+        lbl_t = QLabel("Свой заголовок (пусто — по умолчанию):" if is_ru else "Custom title (empty = default):")
+        lbl_t.setStyleSheet(f"color: {muted};")
+        layout.addWidget(lbl_t)
+        self.edit_title = QLineEdit(card.custom_title or "")
+        self.edit_title.setPlaceholderText("По теме" if is_ru else "Theme default")
+        layout.addWidget(self.edit_title)
+
+        self.edit_label = None
+        if card.w_type == "launcher":
+            lbl_btn = QLabel("Текст на кнопке:" if is_ru else "Button label:")
+            lbl_btn.setStyleSheet(f"color: {muted};")
+            layout.addWidget(lbl_btn)
+            self.edit_label = QLineEdit(card.label_text or "")
+            layout.addWidget(self.edit_label)
+
+        # Цвет акцента
+        row_acc = QHBoxLayout()
+        row_acc.addWidget(QLabel("Цвет акцента:" if is_ru else "Accent color:"))
+        row_acc.addStretch()
+        self.btn_pick_color = QPushButton("Выбрать…" if is_ru else "Pick…")
+        self.btn_pick_color.clicked.connect(self.pick_accent_color)
+        self.btn_reset_color = QPushButton("Сброс" if is_ru else "Reset")
+        self.btn_reset_color.clicked.connect(self.reset_accent_color)
+        row_acc.addWidget(self.btn_pick_color)
+        row_acc.addWidget(self.btn_reset_color)
+        layout.addLayout(row_acc)
+
+        # Цвет фона карточки
+        row_bg = QHBoxLayout()
+        row_bg.addWidget(QLabel("Цвет фона карточки:" if is_ru else "Card background:"))
+        row_bg.addStretch()
+        self.btn_pick_bg = QPushButton("Выбрать…" if is_ru else "Pick…")
+        self.btn_pick_bg.clicked.connect(self.pick_bg_color)
+        self.btn_reset_bg = QPushButton("Сброс" if is_ru else "Reset")
+        self.btn_reset_bg.clicked.connect(self.reset_bg_color)
+        row_bg.addWidget(self.btn_pick_bg)
+        row_bg.addWidget(self.btn_reset_bg)
+        layout.addLayout(row_bg)
+
+        self._refresh_color_buttons()
+
+        # Спец. настройки для часов
+        self.chk_seconds = None
+        self.chk_date = None
+        if card.w_type == "clock":
+            self.chk_seconds = QCheckBox("Показывать секунды (12:00:00)" if is_ru else "Show seconds (12:00:00)")
+            self.chk_seconds.setChecked(bool(card.show_seconds))
+            layout.addWidget(self.chk_seconds)
+
+            self.chk_date = QCheckBox("Показывать дату под часами" if is_ru else "Show date below clock")
+            self.chk_date.setChecked(bool(card.show_date))
+            layout.addWidget(self.chk_date)
+
+        layout.addSpacing(6)
+        btns = QHBoxLayout()
+        btns.addStretch()
+        btn_cancel = QPushButton("Отмена" if is_ru else "Cancel")
+        btn_cancel.clicked.connect(self.reject)
+        btn_ok = QPushButton("Сохранить" if is_ru else "Save")
+        btn_ok.setObjectName("saveBtn")
+        btn_ok.clicked.connect(self.accept)
+        btns.addWidget(btn_cancel)
+        btns.addWidget(btn_ok)
+        layout.addLayout(btns)
+        apply_windows_titlebar_theme(self, is_dark=not is_light)
+
+    def _refresh_color_buttons(self):
+        if self.chosen_color:
+            self.btn_pick_color.setStyleSheet(f"background-color: {self.chosen_color}; color: #ffffff; border: 1px solid #888;")
+            self.btn_pick_color.setText(self.chosen_color)
+        else:
+            self.btn_pick_color.setStyleSheet("")
+            self.btn_pick_color.setText("По теме" if APP_CONFIG.get("language", "ru") == "ru" else "Default")
+
+        if self.chosen_bg:
+            self.btn_pick_bg.setStyleSheet(f"background-color: {self.chosen_bg}; color: #ffffff; border: 1px solid #888;")
+            self.btn_pick_bg.setText(self.chosen_bg)
+        else:
+            self.btn_pick_bg.setStyleSheet("")
+            self.btn_pick_bg.setText("По теме" if APP_CONFIG.get("language", "ru") == "ru" else "Default")
+
+    def pick_accent_color(self):
+        init_c = QColor(self.chosen_color or self.card.accent_color or "#eab308")
+        c = QColorDialog.getColor(init_c, self)
+        if c.isValid():
+            self.chosen_color = c.name()
+            self._refresh_color_buttons()
+
+    def reset_accent_color(self):
+        self.chosen_color = None
+        self._refresh_color_buttons()
+
+    def pick_bg_color(self):
+        init_c = QColor(self.chosen_bg or "#151720")
+        c = QColorDialog.getColor(init_c, self)
+        if c.isValid():
+            self.chosen_bg = c.name()
+            self._refresh_color_buttons()
+
+    def reset_bg_color(self):
+        self.chosen_bg = None
+        self._refresh_color_buttons()
 
 # --- ГРАФИЧЕСКИЙ РЕДАКТОР ---
 class DashboardEditor(QMainWindow):
@@ -2114,167 +4095,581 @@ class DashboardEditor(QMainWindow):
         icon_path = get_resource_path("cult_altar.ico")
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
-        self.setStyleSheet(THEMES.get(cur_theme, THEMES["cult"])["style"])
+        self.setStyleSheet(get_app_stylesheet())
+        self.resize(1040, 680)
         
-        main_widget = QWidget()
-        main_layout = QVBoxLayout()
-        main_widget.setLayout(main_layout)
-        self.setCentralWidget(main_widget)
+        root_widget = QWidget()
+        root_widget.setObjectName("rootBg")
+        root_widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        root_layout = QHBoxLayout(root_widget)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+        root_layout.setSpacing(0)
+        self.setCentralWidget(root_widget)
 
-        top_bar = QHBoxLayout()
+        # --- ЛЕВАЯ БОКОВАЯ ПАНЕЛЬ (ECLIPSE SIDEBAR) ---
+        sidebar = QFrame()
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(215)
+        sb_layout = QVBoxLayout(sidebar)
+        sb_layout.setContentsMargins(12, 16, 12, 14)
+        sb_layout.setSpacing(6)
+
+        brand_box = QVBoxLayout()
+        brand_box.setContentsMargins(6, 0, 6, 4)
+        brand_box.setSpacing(2)
+
+        brand_row = QHBoxLayout()
+        brand_row.setContentsMargins(0, 0, 0, 0)
+        brand_row.setSpacing(6)
+        brand_dot = QLabel("♛")
+        brand_dot.setObjectName("brandDot")
+        self.brand_lbl = QLabel(tr("app_title"))
+        self.brand_lbl.setObjectName("brandTitle")
+        brand_row.addWidget(brand_dot)
+        brand_row.addWidget(self.brand_lbl)
+        brand_row.addStretch()
+        brand_box.addLayout(brand_row)
+
+        brand_sub = QLabel("✦ CULT EDITION ✦")
+        brand_sub.setObjectName("brandSub")
+        brand_sub.setContentsMargins(24, 0, 0, 0)
+        brand_box.addWidget(brand_sub)
+        sb_layout.addLayout(brand_box)
+
+        orn_top = QLabel("───── ✦ ─────")
+        orn_top.setObjectName("cultOrnament")
+        orn_top.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        sb_layout.addWidget(orn_top)
+        sb_layout.addSpacing(4)
+
+        self.nav_btns = []
+        nav_specs = [
+            ("🕯  " + tr("tab_altar"), 0),
+            ("🔔  " + tr("tab_omens"), 1),
+            ("⚙  " + tr("tab_settings"), 2),
+        ]
+        for text, idx in nav_specs:
+            btn = QPushButton(text)
+            btn.setProperty("navBtn", True)
+            btn.setCheckable(True)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda checked=False, i=idx: self.switch_section(i))
+            sb_layout.addWidget(btn)
+            self.nav_btns.append(btn)
+
+        sb_layout.addSpacing(12)
+
+        # Карточка подключения в сайдбаре
+        conn_card = QFrame()
+        conn_card.setObjectName("connCard")
+        cc_layout = QVBoxLayout(conn_card)
+        cc_layout.setContentsMargins(10, 10, 10, 10)
+        cc_layout.setSpacing(7)
+
+        self.clients_badge = QLabel(f"○ {tr('clients_waiting')}")
+        self.clients_badge.setProperty("clientsState", "waiting")
+        cc_layout.addWidget(self.clients_badge)
+
         self.pin_label = QLabel(f"🔑 PIN: {APP_CONFIG['pin']}")
-        self.pin_label.setStyleSheet("color: #e6b800; font-size: 14px; font-weight: bold; padding: 4px 8px; border: 1px dashed #8a1c1c;")
-        
-        self.ip_btn = QPushButton(f"🌐 {self.current_ip}:8888")
-        self.ip_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #12202b; color: #66d9ff; border: 1px solid #1c5270;
-                padding: 4px 10px; font-weight: bold; border-radius: 3px; font-size: 13px;
-            }
-            QPushButton:hover { background-color: #1c3245; border-color: #38a3d6; }
-        """)
+        self.pin_label.setObjectName("pinBadge")
+        cc_layout.addWidget(self.pin_label)
+
+        self.ip_btn = QPushButton(f"{self.current_ip}:8888")
+        self.ip_btn.setObjectName("ipBtn")
+        self.ip_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.ip_btn.setToolTip(tr("copy_tooltip"))
         self.ip_btn.clicked.connect(self.copy_ip_link)
+        cc_layout.addWidget(self.ip_btn)
 
         self.btn_qr = QPushButton("📱 QR")
-        self.btn_qr.setStyleSheet("""
-            QPushButton {
-                background-color: #2b1d3a; color: #e6b800; border: 1px solid #9b72f3;
-                padding: 4px 10px; font-weight: bold; border-radius: 3px; font-size: 13px;
-            }
-            QPushButton:hover { background-color: #3b2950; border-color: #d1b3ff; }
-        """)
+        self.btn_qr.setObjectName("qrBtn")
+        self.btn_qr.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_qr.setToolTip(tr("qr_tooltip"))
         self.btn_qr.clicked.connect(self.show_qr_dialog)
+        cc_layout.addWidget(self.btn_qr)
 
-        self.res_badge = QLabel(f"📐 {APP_CONFIG['screen_w']}×{APP_CONFIG['screen_h']}")
-        self.res_badge.setStyleSheet("color: #b8ad9e; font-size: 13px; padding: 4px 8px;")
+        sb_layout.addWidget(conn_card)
+        sb_layout.addStretch()
 
-        self.btn_about = QPushButton(tr("btn_about"))
+        orn_bot = QLabel("───── ✦ ─────")
+        orn_bot.setObjectName("cultOrnament")
+        orn_bot.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        sb_layout.addWidget(orn_bot)
+
+        # Нижние ссылки: О проекте + GitHub
+        links_row = QHBoxLayout()
+        links_row.setContentsMargins(2, 0, 2, 2)
+        links_row.setSpacing(4)
+        self.btn_about = QPushButton("♡ " + tr("btn_about"))
+        self.btn_about.setObjectName("flatLink")
+        self.btn_about.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_about.clicked.connect(self.show_about_dialog)
 
-        self.btn_deploy = QPushButton(tr("btn_deploy"))
-        self.btn_deploy.setStyleSheet("background-color: #8a1c1c; color: #f2ebd9; border: 1px solid #e6b800; padding: 7px 14px;")
+        self.btn_github = QPushButton("↗ " + tr("btn_github"))
+        self.btn_github.setObjectName("flatLink")
+        self.btn_github.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_github.setToolTip(GITHUB_URL)
+        self.btn_github.clicked.connect(lambda: webbrowser.open(GITHUB_URL))
+
+        links_row.addWidget(self.btn_about, stretch=1)
+        links_row.addWidget(self.btn_github)
+        sb_layout.addLayout(links_row)
+
+        # Быстрое переключение RU | EN и Тёмная / Светлая тема приложения
+        lang_row = QHBoxLayout()
+        lang_row.setContentsMargins(4, 2, 4, 0)
+        lang_row.setSpacing(6)
+        self.btn_quick_ru = QPushButton("RU")
+        self.btn_quick_en = QPushButton("EN")
+        for b_lang, code in ((self.btn_quick_ru, "ru"), (self.btn_quick_en, "en")):
+            b_lang.setProperty("chipBtn", True)
+            b_lang.setCursor(Qt.CursorShape.PointingHandCursor)
+            b_lang.setFixedHeight(26)
+            b_lang.clicked.connect(lambda checked=False, c=code: self.quick_switch_language(c))
+            lang_row.addWidget(b_lang)
+
+        lang_row.addStretch()
+
+        self.btn_ui_mode = QPushButton()
+        self.btn_ui_mode.setProperty("chipBtn", True)
+        self.btn_ui_mode.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_ui_mode.setFixedHeight(26)
+        self.btn_ui_mode.clicked.connect(self.toggle_ui_mode)
+        lang_row.addWidget(self.btn_ui_mode)
+
+        sb_layout.addLayout(lang_row)
+
+        root_layout.addWidget(sidebar)
+
+        # --- ПРАВАЯ РАБОЧАЯ ОБЛАСТЬ ---
+        content_widget = QWidget()
+        content_widget.setObjectName("contentBg")
+        content_widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        content_layout = QVBoxLayout(content_widget)
+        content_layout.setContentsMargins(18, 14, 18, 14)
+        content_layout.setSpacing(10)
+
+        top_bar = QHBoxLayout()
+        self.section_title = QLabel(tr("tab_altar"))
+        self.section_title.setObjectName("sectionTitle")
+
+        self.res_badge = QLabel(f"📐 {APP_CONFIG['screen_w']}×{APP_CONFIG['screen_h']}")
+        self.res_badge.setObjectName("resBadge")
+
+        self.btn_deploy = QPushButton("🔥  " + tr("btn_deploy"))
+        self.btn_deploy.setObjectName("deployBtn")
+        self.btn_deploy.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_deploy.clicked.connect(self.deploy_to_phone)
-        
-        top_bar.addWidget(self.pin_label)
-        top_bar.addWidget(self.ip_btn)
-        top_bar.addWidget(self.btn_qr)
+
+        top_bar.addWidget(self.section_title)
+        top_bar.addSpacing(10)
         top_bar.addWidget(self.res_badge)
         top_bar.addStretch()
-        top_bar.addWidget(self.btn_about)
         top_bar.addWidget(self.btn_deploy)
-        main_layout.addLayout(top_bar)
+        content_layout.addLayout(top_bar)
 
-        self.tabs = QTabWidget()
-        main_layout.addWidget(self.tabs)
+        self.clients_timer = QTimer(self)
+        self.clients_timer.timeout.connect(self.update_clients_badge)
+        self.clients_timer.start(1500)
+        self.update_clients_badge()
+
+        self.tabs = QStackedWidget()
+        self.tabs.setObjectName("contentBg")
+        content_layout.addWidget(self.tabs, stretch=1)
 
         self.tab_altar = QWidget()
+        self.tab_altar.setObjectName("contentBg")
+        self.tab_altar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.tab_omens = QWidget()
+        self.tab_omens.setObjectName("contentBg")
+        self.tab_omens.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.tab_settings = QWidget()
+        self.tab_settings.setObjectName("contentBg")
+        self.tab_settings.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
-        self.tabs.addTab(self.tab_altar, tr("tab_altar"))
-        self.tabs.addTab(self.tab_omens, tr("tab_omens"))
-        self.tabs.addTab(self.tab_settings, tr("tab_settings"))
+        self.tabs.addWidget(self.tab_altar)
+        self.tabs.addWidget(self.tab_omens)
+        self.tabs.addWidget(self.tab_settings)
+
+        root_layout.addWidget(content_widget, stretch=1)
 
         self.added_widgets = []
         self.notify_anchor = None
+        self.current_page = 0
+        self.undo_stack = []
+        self.redo_stack = []
 
         self.init_altar_tab()
         self.init_omens_tab()
         self.init_settings_tab()
+
+        # Горячие клавиши конструктора: Ctrl+Z / Ctrl+Y / Ctrl+D
+        QShortcut(QKeySequence("Ctrl+Z"), self).activated.connect(self.undo_action)
+        QShortcut(QKeySequence("Ctrl+Y"), self).activated.connect(self.redo_action)
+        QShortcut(QKeySequence("Ctrl+Shift+Z"), self).activated.connect(self.redo_action)
+        QShortcut(QKeySequence("Ctrl+D"), self).activated.connect(self.duplicate_selected_widgets)
+
+        self.switch_section(0)
+        self.update_quick_lang_buttons()
+        self.update_ui_mode_button()
 
         if os.path.exists(PRESET_FILE):
             self.load_preset(silent=True)
         else:
             self.ensure_notify_anchor()
 
+        if not APP_CONFIG.get("onboarding_done", False):
+            QTimer.singleShot(300, lambda: self.show_onboarding(force=False))
+
+    def show_onboarding(self, force=False):
+        if not force and APP_CONFIG.get("onboarding_done", False):
+            return
+        dlg = OnboardingDialog(self)
+        dlg.exec()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        apply_windows_titlebar_theme(self)
+
+    def repolish(self, widget):
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+        widget.update()
+
+    def switch_section(self, idx):
+        self.tabs.setCurrentIndex(idx)
+        for i, btn in enumerate(self.nav_btns):
+            btn.setChecked(i == idx)
+        titles = [tr("tab_altar"), tr("tab_omens"), tr("tab_settings")]
+        if 0 <= idx < len(titles):
+            self.section_title.setText(titles[idx])
+        if idx == 0 and hasattr(self, 'view') and self.view:
+            QTimer.singleShot(20, self.view.fit_canvas)
+
+    def update_quick_lang_buttons(self):
+        cur = APP_CONFIG.get("language", "ru")
+        self.btn_quick_ru.setProperty("chipActive", cur == "ru")
+        self.btn_quick_en.setProperty("chipActive", cur == "en")
+        self.repolish(self.btn_quick_ru)
+        self.repolish(self.btn_quick_en)
+
+    def update_ui_mode_button(self):
+        if not hasattr(self, 'btn_ui_mode'):
+            return
+        is_light = (APP_CONFIG.get("ui_mode", "dark") == "light")
+        self.btn_ui_mode.setText("☀" if is_light else "🌙")
+        self.btn_ui_mode.setToolTip(tr("ui_light") if is_light else tr("ui_dark"))
+
+    def toggle_ui_mode(self):
+        new_mode = "light" if APP_CONFIG.get("ui_mode", "dark") == "dark" else "dark"
+        self.apply_ui_mode(new_mode)
+
+    def apply_ui_mode(self, mode):
+        if mode not in ("dark", "light"):
+            mode = "dark"
+        APP_CONFIG["ui_mode"] = mode
+        save_config(APP_CONFIG)
+        self.setStyleSheet(get_app_stylesheet())
+        apply_windows_titlebar_theme(self, is_dark=(mode != "light"))
+        if hasattr(self, 'scene') and self.scene:
+            outer_bg = "#d7dbe2" if mode == "light" else "#0e1017"
+            self.scene.setBackgroundBrush(QBrush(QColor(outer_bg)))
+        if hasattr(self, 'view') and self.view:
+            self.view.viewport().update()
+        self.update_ui_mode_button()
+        self.update_quick_lang_buttons()
+        self.update_clients_badge()
+        self.update_page_buttons()
+        if hasattr(self, 'btn_orient_h'):
+            self.update_orientation_buttons(APP_CONFIG["screen_w"] >= APP_CONFIG["screen_h"])
+        if hasattr(self, 'btn_autostart'):
+            self.refresh_autostart_button()
+        if hasattr(self, 'combo_ui_mode'):
+            self.refresh_ui_mode_combo()
+        if self.app_manager:
+            self.app_manager.apply_tray_theme()
+
+    def quick_switch_language(self, lang_code):
+        if lang_code not in ALL_LANGUAGES or lang_code == APP_CONFIG.get("language"):
+            return
+        idx = self.combo_lang.findData(lang_code)
+        if idx >= 0:
+            self.combo_lang.setCurrentIndex(idx)
+
     def init_altar_tab(self):
         layout = QVBoxLayout(self.tab_altar)
+        layout.setContentsMargins(0, 4, 0, 0)
+        layout.setSpacing(10)
 
-        preset_bar = QHBoxLayout()
-        self.btn_save = QPushButton(tr("btn_save_preset"))
+        # Компактная строка управления страницами и пресетами
+        action_bar = QHBoxLayout()
+        action_bar.setSpacing(6)
+
+        self.lbl_page = QLabel(tr("lbl_page"))
+        self.lbl_page.setProperty("muted", True)
+        action_bar.addWidget(self.lbl_page)
+        self.page_btns = []
+        for p_idx in range(3):
+            btn_p = QPushButton(str(p_idx + 1))
+            btn_p.setCheckable(True)
+            btn_p.setFixedSize(32, 28)
+            btn_p.clicked.connect(lambda checked=False, idx=p_idx: self.switch_page(idx))
+            action_bar.addWidget(btn_p)
+            self.page_btns.append(btn_p)
+
+        action_bar.addSpacing(10)
+        self.btn_undo = QPushButton("↩")
+        self.btn_undo.setFixedSize(32, 28)
+        self.btn_undo.setToolTip("Отменить (Ctrl+Z)")
+        self.btn_undo.clicked.connect(self.undo_action)
+        self.btn_redo = QPushButton("↪")
+        self.btn_redo.setFixedSize(32, 28)
+        self.btn_redo.setToolTip("Повторить (Ctrl+Y)")
+        self.btn_redo.clicked.connect(self.redo_action)
+        action_bar.addWidget(self.btn_undo)
+        action_bar.addWidget(self.btn_redo)
+
+        action_bar.addStretch()
+
+        self.btn_save = QPushButton("💾 " + tr("btn_save_preset"))
         self.btn_save.clicked.connect(self.save_preset)
-
-        self.btn_load = QPushButton(tr("btn_load_preset"))
+        self.btn_load = QPushButton("📂 " + tr("btn_load_preset"))
         self.btn_load.clicked.connect(self.load_preset)
-
-        self.btn_del_sel = QPushButton(tr("btn_del_selected"))
-        self.btn_del_sel.setStyleSheet("border-color: #ff6666; color: #ff9999;")
+        self.btn_del_sel = QPushButton("🗑 " + tr("btn_del_selected"))
+        self.btn_del_sel.setObjectName("dangerBtn")
         self.btn_del_sel.clicked.connect(self.delete_selected_widgets)
-
-        self.btn_clear = QPushButton(tr("btn_clear_canvas"))
+        self.btn_clear = QPushButton("✕ " + tr("btn_clear_canvas"))
+        self.btn_clear.setObjectName("dangerBtn")
         self.btn_clear.clicked.connect(self.clear_canvas)
 
-        preset_bar.addWidget(self.btn_save)
-        preset_bar.addWidget(self.btn_load)
-        preset_bar.addStretch()
-        preset_bar.addWidget(self.btn_del_sel)
-        preset_bar.addWidget(self.btn_clear)
-        layout.addLayout(preset_bar)
+        action_bar.addWidget(self.btn_save)
+        action_bar.addWidget(self.btn_load)
+        action_bar.addSpacing(8)
+        action_bar.addWidget(self.btn_del_sel)
+        action_bar.addWidget(self.btn_clear)
+        layout.addLayout(action_bar)
+        self.update_page_buttons()
+
+        # Единая аккуратная карточка добавления виджетов
+        palette_card = QFrame()
+        palette_card.setObjectName("widgetPalette")
+        pal_layout = QVBoxLayout(palette_card)
+        pal_layout.setContentsMargins(12, 8, 12, 10)
+        pal_layout.setSpacing(6)
+
+        self.lbl_add_widgets = QLabel(tr("lbl_add_widgets"))
+        self.lbl_add_widgets.setProperty("cardTitle", True)
+        pal_layout.addWidget(self.lbl_add_widgets)
 
         tools_row1 = QHBoxLayout()
+        tools_row1.setSpacing(6)
         self.btn_clock = QPushButton(tr("w_clock"))
         self.btn_clock.clicked.connect(lambda: self.add_themed_widget("clock", "12:00:00", 195, 75))
-        
         self.btn_cpu = QPushButton(tr("w_cpu"))
         self.btn_cpu.clicked.connect(lambda: self.add_themed_widget("cpu", "45%", 175, 88))
-        
         self.btn_ram = QPushButton(tr("w_ram"))
         self.btn_ram.clicked.connect(lambda: self.add_themed_widget("ram", "60%", 175, 88))
-
         self.btn_disk = QPushButton(tr("w_disk"))
         self.btn_disk.clicked.connect(lambda: self.add_themed_widget("disk", "72%", 175, 88))
-
         self.btn_uptime = QPushButton(tr("w_uptime"))
         self.btn_uptime.clicked.connect(lambda: self.add_themed_widget("uptime", "4ч 15м", 175, 75))
+        self.btn_battery = QPushButton(tr("w_battery"))
+        self.btn_battery.clicked.connect(lambda: self.add_themed_widget("battery", "85%", 175, 88))
+        self.btn_temp = QPushButton(tr("w_temp"))
+        self.btn_temp.clicked.connect(lambda: self.add_themed_widget("temp", "52° / 44°", 175, 88))
 
-        tools_row1.addWidget(self.btn_clock)
-        tools_row1.addWidget(self.btn_cpu)
-        tools_row1.addWidget(self.btn_ram)
-        tools_row1.addWidget(self.btn_disk)
-        tools_row1.addWidget(self.btn_uptime)
-        layout.addLayout(tools_row1)
+        for b in (self.btn_clock, self.btn_cpu, self.btn_ram, self.btn_disk, self.btn_uptime, self.btn_battery, self.btn_temp):
+            tools_row1.addWidget(b)
+        pal_layout.addLayout(tools_row1)
 
         tools_row2 = QHBoxLayout()
+        tools_row2.setSpacing(6)
+        self.btn_network = QPushButton(tr("w_network"))
+        self.btn_network.clicked.connect(lambda: self.add_themed_widget("network", "↓ 12.4M  ↑ 1.2M", 195, 75))
         self.btn_spotify = QPushButton(tr("w_spotify"))
-        self.btn_spotify.setStyleSheet("border-color: #1db954; color: #1db954;")
         self.btn_spotify.clicked.connect(lambda: self.add_themed_widget("spotify", "⏮   ⏯   ⏭", 240, 95))
-
         self.btn_volume = QPushButton(tr("w_volume"))
-        self.btn_volume.setStyleSheet("border-color: #ff9933; color: #ff9933;")
         self.btn_volume.clicked.connect(lambda: self.add_themed_widget("volume", "🔉  🔇  🔊", 195, 80))
-
         self.btn_app = QPushButton(tr("w_launcher"))
-        self.btn_app.setStyleSheet("border-color: #e6b800; color: #e6b800;")
         self.btn_app.clicked.connect(self.add_launcher_widget)
-
         self.btn_img = QPushButton(tr("w_image"))
-        self.btn_img.setStyleSheet("border-color: #ff66b3; color: #ff66b3;")
         self.btn_img.clicked.connect(self.add_image_widget)
+        self.btn_omen = QPushButton(tr("w_omen"))
+        self.btn_omen.clicked.connect(self.add_omen_widget)
 
-        tools_row2.addWidget(self.btn_spotify)
-        tools_row2.addWidget(self.btn_volume)
-        tools_row2.addWidget(self.btn_app)
-        tools_row2.addWidget(self.btn_img)
-        layout.addLayout(tools_row2)
-        
+        for b in (self.btn_network, self.btn_spotify, self.btn_volume, self.btn_app, self.btn_img, self.btn_omen):
+            tools_row2.addWidget(b)
+        pal_layout.addLayout(tools_row2)
+
+        layout.addWidget(palette_card)
+
+        # Холст без лишней внешней подложки — закруглённый экран смартфона
+        canvas_frame = QFrame()
+        canvas_frame.setObjectName("canvasFrame")
+        cf_layout = QVBoxLayout(canvas_frame)
+        cf_layout.setContentsMargins(0, 0, 0, 0)
+
         sw, sh = APP_CONFIG["screen_w"], APP_CONFIG["screen_h"]
         cur_t = APP_CONFIG.get("theme", "cult")
         theme_cfg = THEMES.get(cur_t, THEMES["cult"])
+        outer_bg = "#d7dbe2" if APP_CONFIG.get("ui_mode", "dark") == "light" else "#0e1017"
         self.scene = AltarGraphicsScene(0, 0, sw, sh)
-        self.scene.setBackgroundBrush(QBrush(QColor(theme_cfg.get("scene_bg", "#161216"))))
-        self.border_rect = self.scene.addRect(0, 0, sw, sh, QPen(QColor(theme_cfg.get("border", "#8a1c1c")), 2))
+        self.scene.editor_ref = self
+        self.scene.setBackgroundBrush(QBrush(QColor(outer_bg)))
+        self.border_rect = self.scene.addRect(
+            0, 0, sw, sh,
+            QPen(Qt.PenStyle.NoPen),
+            QBrush(QColor(theme_cfg.get("scene_bg", "#161216")))
+        )
+        self.border_rect.setZValue(-100)
         
-        self.view = QGraphicsView(self.scene)
-        self.view.setMinimumSize(660, 380)
-        layout.addWidget(self.view)
+        self.view = AltarGraphicsView(self.scene)
+        self.view.setStyleSheet("border: none; background: transparent;")
+        self.view.setMinimumSize(520, 320)
+        cf_layout.addWidget(self.view)
+        layout.addWidget(canvas_frame, stretch=1)
+
+    def get_canvas_scale(self):
+        short_side = min(APP_CONFIG["screen_w"], APP_CONFIG["screen_h"])
+        return max(1.0, short_side / 360.0)
+
+    def scaled_widget_size(self, width, height):
+        sc = self.get_canvas_scale()
+        sw = min(APP_CONFIG["screen_w"], max(50, int(round(width * sc))))
+        sh = min(APP_CONFIG["screen_h"], max(50, int(round(height * sc))))
+        return sw, sh
+
+    def update_clients_badge(self):
+        if not hasattr(self, 'clients_badge'):
+            return
+        cnt = len(authenticated_phones)
+        if cnt > 0:
+            self.clients_badge.setText(f"● {tr('clients_connected')}: {cnt}")
+            self.clients_badge.setProperty("clientsState", "connected")
+        else:
+            self.clients_badge.setText(f"○ {tr('clients_waiting')}")
+            self.clients_badge.setProperty("clientsState", "waiting")
+        self.repolish(self.clients_badge)
+
+    def update_page_buttons(self):
+        if not hasattr(self, 'page_btns'):
+            return
+        for idx, btn in enumerate(self.page_btns):
+            is_cur = (idx == self.current_page)
+            btn.setChecked(is_cur)
+            btn.setProperty("activeToggle", is_cur)
+            self.repolish(btn)
+
+    def switch_page(self, page_idx):
+        self.current_page = int(page_idx)
+        self.update_page_buttons()
+        self.scene.clearSelection()
+        self.scene.clear_guides()
+        for card in self.added_widgets:
+            card.setVisible(getattr(card, "page", 0) == self.current_page)
+        self.update_anchor_visibility()
+
+    def push_undo_snapshot(self, snapshot=None):
+        snap = snapshot if snapshot is not None else self.build_layout_list()
+        if self.undo_stack and self.undo_stack[-1] == snap:
+            return
+        self.undo_stack.append(snap)
+        if len(self.undo_stack) > 40:
+            self.undo_stack.pop(0)
+        self.redo_stack.clear()
+
+    def restore_layout_snapshot(self, data):
+        self.clear_canvas(record_undo=False)
+        cur_t = APP_CONFIG.get("theme", "cult")
+        cur_l = APP_CONFIG.get("language", "ru")
+        for item in data:
+            if item["type"] == "notify_anchor":
+                self.ensure_notify_anchor(item["x"], item["y"], item["w"], item["h"], page=int(item.get("page", 0)))
+                continue
+            app_id = item.get("id")
+            app_path = item.get("path")
+            media_file = item.get("file")
+            if item["type"] == "launcher" and app_id and app_path:
+                registered_apps[app_id] = app_path
+            card_title = get_theme_title(item["type"], cur_t, cur_l) if item["type"] != "image" else item.get("title", "ИКОНА")
+            self.add_widget(
+                item["type"], card_title, item.get("label", ""), item.get("color", "#e6b800"),
+                item["w"], item["h"], item["x"], item["y"], app_id, app_path, media_file,
+                page=int(item.get("page", 0)),
+                custom_title=item.get("custom_title"),
+                custom_color=item.get("custom_color"),
+                custom_bg=item.get("custom_bg"),
+                show_seconds=item.get("show_seconds", True),
+                show_date=item.get("show_date", False)
+            )
+        self.update_anchor_visibility()
+
+    def undo_action(self):
+        if self.tabs.currentWidget() != self.tab_altar or not self.undo_stack:
+            return
+        self.redo_stack.append(self.build_layout_list())
+        prev = self.undo_stack.pop()
+        self.restore_layout_snapshot(prev)
+
+    def redo_action(self):
+        if self.tabs.currentWidget() != self.tab_altar or not self.redo_stack:
+            return
+        self.undo_stack.append(self.build_layout_list())
+        nxt = self.redo_stack.pop()
+        self.restore_layout_snapshot(nxt)
+
+    def duplicate_selected_widgets(self):
+        if self.tabs.currentWidget() != self.tab_altar:
+            return
+        selected = [i for i in self.scene.selectedItems() if isinstance(i, CultWidgetCard) and i.w_type != "notify_anchor"]
+        if not selected:
+            return
+        self.push_undo_snapshot()
+        self.scene.clearSelection()
+        sw, sh = APP_CONFIG["screen_w"], APP_CONFIG["screen_h"]
+        for item in selected:
+            nx = min(max(0, int(item.x()) + 20), max(0, sw - item.card_w))
+            ny = min(max(0, int(item.y()) + 20), max(0, sh - item.card_h))
+            new_app_id = item.app_id
+            if item.w_type == "launcher" and item.app_path:
+                new_app_id = f"app_{random.randint(10000, 99999)}"
+                registered_apps[new_app_id] = item.app_path
+            self.add_widget(
+                item.w_type, item.card_title, item.label_text, item.accent_color,
+                item.card_w, item.card_h, x=nx, y=ny,
+                app_id=new_app_id, app_path=item.app_path, media_file=item.media_file,
+                page=self.current_page,
+                custom_title=item.custom_title,
+                custom_color=item.custom_color,
+                custom_bg=item.custom_bg,
+                show_seconds=item.show_seconds,
+                show_date=item.show_date
+            )
+            if self.added_widgets:
+                self.added_widgets[-1].setSelected(True)
+
+    def customize_widget_card(self, card):
+        dlg = WidgetSettingsDialog(self, card)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self.push_undo_snapshot()
+            card.custom_title = dlg.edit_title.text().strip() or None
+            if dlg.edit_label is not None and dlg.edit_label.text().strip():
+                card.label_text = dlg.edit_label.text().strip()
+            card.custom_color = dlg.chosen_color
+            card.custom_bg = dlg.chosen_bg
+            if dlg.chk_seconds is not None:
+                card.show_seconds = dlg.chk_seconds.isChecked()
+            if dlg.chk_date is not None:
+                card.show_date = dlg.chk_date.isChecked()
+            card.update_theme_style(APP_CONFIG.get("theme", "cult"), APP_CONFIG.get("language", "ru"))
 
     def add_themed_widget(self, w_type, default_val, width, height):
+        self.push_undo_snapshot()
         cur_t = APP_CONFIG.get("theme", "cult")
         title = get_theme_title(w_type)
         accent = THEMES.get(cur_t, THEMES["cult"]).get("accents", {}).get(w_type, "#e6b800")
-        self.add_widget(w_type, title, default_val, accent, width, height)
+        sw, sh = self.scaled_widget_size(width, height)
+        self.add_widget(w_type, title, default_val, accent, sw, sh, page=self.current_page)
 
     def keyPressEvent(self, event):
         if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
@@ -2285,71 +4680,87 @@ class DashboardEditor(QMainWindow):
 
     def delete_selected_widgets(self):
         selected = self.scene.selectedItems()
+        cards_to_del = [item for item in selected if isinstance(item, CultWidgetCard)]
+        if cards_to_del:
+            self.push_undo_snapshot()
         removed_any = False
-        for item in selected:
-            if isinstance(item, CultWidgetCard):
-                if item.w_type == "notify_anchor":
-                    QMessageBox.information(
-                        self, tr("tab_omens"),
-                        tr("delete_anchor_warning")
-                    )
-                    continue
-                if item.movie:
-                    item.movie.stop()
-                if item.w_type == "launcher" and item.app_id in registered_apps:
-                    del registered_apps[item.app_id]
-                self.scene.removeItem(item)
-                if item in self.added_widgets:
-                    self.added_widgets.remove(item)
-                removed_any = True
+        for item in cards_to_del:
+            if item.movie:
+                item.movie.stop()
+            if item.w_type == "launcher" and item.app_id in registered_apps:
+                del registered_apps[item.app_id]
+            self.scene.removeItem(item)
+            if item in self.added_widgets:
+                self.added_widgets.remove(item)
+            if item is self.notify_anchor:
+                self.notify_anchor = None
+            removed_any = True
         self.scene.clear_guides()
         if not removed_any and not selected:
             QMessageBox.information(self, tr("btn_del_selected"), tr("delete_selected_prompt"))
 
-    def ensure_notify_anchor(self, x=None, y=None, w=90, h=90):
-        if self.notify_anchor and self.notify_anchor.scene() == self.scene:
-            return
+    def add_omen_widget(self):
+        for card in self.added_widgets:
+            if card.w_type == "notify_anchor" and getattr(card, "page", 0) == self.current_page:
+                self.scene.clearSelection()
+                card.setSelected(True)
+                return
+        self.push_undo_snapshot()
+        sw, sh = self.scaled_widget_size(90, 90)
+        side = min(sw, sh)
+        x = max(0, APP_CONFIG["screen_w"] - side - 15)
+        y = 15
+        self.add_widget("notify_anchor", "ЗНАМЕНИЕ", "", "#e6b800", side, side, x=x, y=y, page=self.current_page)
+
+    def ensure_notify_anchor(self, x=None, y=None, w=90, h=90, page=0):
+        for card in self.added_widgets:
+            if card.w_type == "notify_anchor" and getattr(card, "page", 0) == page:
+                return
         side = min(w, h)
         sw, sh = APP_CONFIG["screen_w"], APP_CONFIG["screen_h"]
         if x is None:
             x = max(0, sw - side - 15)
         if y is None:
             y = 15
-        anchor = CultWidgetCard("notify_anchor", "ЗНАМЕНИЕ", "", "#e6b800", width=side, height=side)
-        anchor.setPos(x, y)
-        self.scene.addItem(anchor)
-        self.notify_anchor = anchor
-        self.update_anchor_visibility()
+        self.add_widget("notify_anchor", "ЗНАМЕНИЕ", "", "#e6b800", side, side, x=x, y=y, page=page)
 
     def update_anchor_visibility(self):
-        if self.notify_anchor:
-            any_enabled = (
-                APP_CONFIG.get("notify_telegram") or
-                APP_CONFIG.get("notify_discord") or
-                APP_CONFIG.get("notify_steam")
-            )
-            self.notify_anchor.setVisible(bool(any_enabled))
+        any_enabled = (
+            APP_CONFIG.get("notify_telegram") or
+            APP_CONFIG.get("notify_discord") or
+            APP_CONFIG.get("notify_steam")
+        )
+        for card in self.added_widgets:
+            if card.w_type == "notify_anchor":
+                card.setVisible(bool(any_enabled) and getattr(card, "page", 0) == self.current_page)
+
+    def make_card(self, title_text):
+        card = QFrame()
+        card.setProperty("card", True)
+        c_layout = QVBoxLayout(card)
+        c_layout.setContentsMargins(16, 14, 16, 14)
+        c_layout.setSpacing(10)
+        hdr = QLabel(title_text)
+        hdr.setProperty("cardTitle", True)
+        c_layout.addWidget(hdr)
+        return card, c_layout, hdr
+
+    def make_divider(self):
+        line = QFrame()
+        line.setProperty("divider", True)
+        return line
 
     def init_omens_tab(self):
         layout = QVBoxLayout(self.tab_omens)
+        layout.setContentsMargins(0, 6, 0, 0)
+        layout.setSpacing(12)
 
         self.omens_info_lbl = QLabel(tr("omens_info"))
         self.omens_info_lbl.setWordWrap(True)
-        self.omens_info_lbl.setStyleSheet("color: #b8ad9e; font-size: 13px; padding: 6px;")
+        self.omens_info_lbl.setProperty("muted", True)
         layout.addWidget(self.omens_info_lbl)
 
-        if IS_WINDOWS:
-            status_text = tr("omens_status_ok") if WINRT_AVAILABLE else tr("omens_status_no_winrt")
-        elif IS_LINUX:
-            status_text = tr("omens_status_linux") if shutil.which("dbus-monitor") else "⚠️ dbus-monitor не найден в PATH."
-        else:
-            status_text = "⚠️ Платформа не поддерживает перехват уведомлений."
-        self.omens_status_lbl = QLabel(status_text)
-        self.omens_status_lbl.setStyleSheet("color: #e6b800; font-size: 12px; padding: 4px 6px;")
-        layout.addWidget(self.omens_status_lbl)
-
-        self.omens_group = QGroupBox(tr("omens_group"))
-        g_layout = QVBoxLayout(self.omens_group)
+        self.omens_card, g_layout, self.omens_group_hdr = self.make_card(tr("omens_group"))
 
         row_tg = QHBoxLayout()
         self.chk_tg = QCheckBox(tr("omen_tg"))
@@ -2362,6 +4773,8 @@ class DashboardEditor(QMainWindow):
         row_tg.addWidget(self.btn_test_tg)
         g_layout.addLayout(row_tg)
 
+        g_layout.addWidget(self.make_divider())
+
         row_dc = QHBoxLayout()
         self.chk_dc = QCheckBox(tr("omen_dc"))
         self.chk_dc.setChecked(APP_CONFIG.get("notify_discord", True))
@@ -2372,6 +4785,8 @@ class DashboardEditor(QMainWindow):
         row_dc.addStretch()
         row_dc.addWidget(self.btn_test_dc)
         g_layout.addLayout(row_dc)
+
+        g_layout.addWidget(self.make_divider())
 
         row_st = QHBoxLayout()
         self.chk_st = QCheckBox(tr("omen_st"))
@@ -2384,7 +4799,7 @@ class DashboardEditor(QMainWindow):
         row_st.addWidget(self.btn_test_st)
         g_layout.addLayout(row_st)
 
-        layout.addWidget(self.omens_group)
+        layout.addWidget(self.omens_card)
         layout.addStretch()
 
     def on_notify_toggle(self):
@@ -2403,74 +4818,159 @@ class DashboardEditor(QMainWindow):
             asyncio.run_coroutine_threadsafe(broadcast_message(msg), ws_loop)
 
     def init_settings_tab(self):
-        layout = QVBoxLayout(self.tab_settings)
+        outer_layout = QVBoxLayout(self.tab_settings)
+        outer_layout.setContentsMargins(0, 4, 0, 0)
 
-        # Язык
-        self.lang_group = QGroupBox(tr("sec_lang"))
-        lg_layout = QHBoxLayout(self.lang_group)
+        scroll = QScrollArea()
+        scroll.setObjectName("settingsScroll")
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.viewport().setObjectName("contentBg")
+        scroll.viewport().setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+
+        container = QWidget()
+        container.setObjectName("contentBg")
+        container.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(0, 2, 6, 12)
+        layout.setSpacing(12)
+
+        # Карточка 1: ОФОРМЛЕНИЕ (Тема приложения, Язык, Тема смартфона, Шрифт)
+        app_card, ac_layout, self.hdr_appearance = self.make_card(tr("sec_appearance"))
+
+        row_ui_mode = QHBoxLayout()
+        self.lbl_ui_mode = QLabel(tr("sec_ui_mode") + ":")
+        self.lbl_ui_mode.setFixedWidth(150)
+        self.combo_ui_mode = QComboBox()
+        self.refresh_ui_mode_combo()
+        self.combo_ui_mode.currentIndexChanged.connect(self.on_ui_mode_changed)
+        row_ui_mode.addWidget(self.lbl_ui_mode)
+        row_ui_mode.addWidget(self.combo_ui_mode, stretch=1)
+        ac_layout.addLayout(row_ui_mode)
+
+        row_lang = QHBoxLayout()
         self.lbl_lang = QLabel(tr("sec_lang") + ":")
+        self.lbl_lang.setFixedWidth(150)
         self.combo_lang = QComboBox()
         self.refresh_lang_combo()
         self.combo_lang.currentIndexChanged.connect(self.on_language_changed)
-        lg_layout.addWidget(self.lbl_lang)
-        lg_layout.addWidget(self.combo_lang, stretch=1)
-        layout.addWidget(self.lang_group)
+        row_lang.addWidget(self.lbl_lang)
+        row_lang.addWidget(self.combo_lang, stretch=1)
+        ac_layout.addLayout(row_lang)
 
-        # Тема
-        self.theme_group = QGroupBox(tr("sec_theme"))
-        tg_layout = QHBoxLayout(self.theme_group)
+        row_theme = QHBoxLayout()
         self.lbl_theme = QLabel(tr("sec_theme") + ":")
+        self.lbl_theme.setFixedWidth(150)
         self.combo_theme = QComboBox()
         self.refresh_theme_combo()
         self.combo_theme.currentIndexChanged.connect(self.on_theme_changed)
-        tg_layout.addWidget(self.lbl_theme)
-        tg_layout.addWidget(self.combo_theme, stretch=1)
-        layout.addWidget(self.theme_group)
+        row_theme.addWidget(self.lbl_theme)
+        row_theme.addWidget(self.combo_theme, stretch=1)
+        ac_layout.addLayout(row_theme)
 
-        # Размер экрана
-        self.screen_group = QGroupBox(tr("sec_canvas"))
-        sg_layout = QVBoxLayout(self.screen_group)
+        row_font = QHBoxLayout()
+        self.lbl_font = QLabel(tr("sec_font") + ":")
+        self.lbl_font.setFixedWidth(150)
+        self.combo_font = QComboBox()
+        self.refresh_font_combo()
+        self.combo_font.currentIndexChanged.connect(self.on_font_changed)
+        row_font.addWidget(self.lbl_font)
+        row_font.addWidget(self.combo_font, stretch=1)
+        ac_layout.addLayout(row_font)
+
+        layout.addWidget(app_card)
+
+        # Карточка 2: ЭКРАН СМАРТФОНА
+        screen_card, sg_layout, self.hdr_canvas = self.make_card(tr("sec_canvas"))
 
         preset_row = QHBoxLayout()
         self.lbl_preset = QLabel(tr("lbl_profile"))
+        self.lbl_preset.setFixedWidth(150)
         preset_row.addWidget(self.lbl_preset)
         self.combo_presets = QComboBox()
         self.refresh_presets_combo()
         self.combo_presets.currentIndexChanged.connect(self.on_preset_selected)
-        preset_row.addWidget(self.combo_presets)
+        preset_row.addWidget(self.combo_presets, stretch=1)
         sg_layout.addLayout(preset_row)
+
+        orient_row = QHBoxLayout()
+        self.lbl_orient = QLabel(tr("lbl_orientation"))
+        self.lbl_orient.setFixedWidth(150)
+        orient_row.addWidget(self.lbl_orient)
+        self.btn_orient_h = QPushButton(tr("orient_h"))
+        self.btn_orient_h.setCheckable(True)
+        self.btn_orient_v = QPushButton(tr("orient_v"))
+        self.btn_orient_v.setCheckable(True)
+        self.btn_orient_h.clicked.connect(lambda: self.set_orientation(horizontal=True))
+        self.btn_orient_v.clicked.connect(lambda: self.set_orientation(horizontal=False))
+        orient_row.addWidget(self.btn_orient_h)
+        orient_row.addWidget(self.btn_orient_v)
+        orient_row.addStretch()
+        sg_layout.addLayout(orient_row)
+        self.update_orientation_buttons(APP_CONFIG["screen_w"] >= APP_CONFIG["screen_h"])
 
         custom_row = QHBoxLayout()
         self.lbl_w = QLabel(tr("lbl_width"))
+        self.lbl_w.setFixedWidth(150)
         custom_row.addWidget(self.lbl_w)
         self.spin_w = QSpinBox()
-        self.spin_w.setRange(240, 1920)
+        self.spin_w.setRange(240, 4096)
         self.spin_w.setValue(APP_CONFIG["screen_w"])
         custom_row.addWidget(self.spin_w)
 
+        custom_row.addSpacing(10)
         self.lbl_h = QLabel(tr("lbl_height"))
         custom_row.addWidget(self.lbl_h)
         self.spin_h = QSpinBox()
-        self.spin_h.setRange(240, 1920)
+        self.spin_h.setRange(240, 4096)
         self.spin_h.setValue(APP_CONFIG["screen_h"])
         custom_row.addWidget(self.spin_h)
 
+        custom_row.addStretch()
         self.btn_apply_res = QPushButton(tr("btn_apply_res"))
-        self.btn_apply_res.setStyleSheet("border-color: #e6b800; color: #e6b800;")
+        self.btn_apply_res.setProperty("accentBtn", True)
         self.btn_apply_res.clicked.connect(self.apply_screen_size)
         custom_row.addWidget(self.btn_apply_res)
         sg_layout.addLayout(custom_row)
 
-        layout.addWidget(self.screen_group)
+        sg_layout.addWidget(self.make_divider())
 
-        # Сетевой адаптер (IP)
-        self.net_group = QGroupBox(tr("sec_net"))
-        ng_layout = QVBoxLayout(self.net_group)
-        
+        dimmer_row = QHBoxLayout()
+        self.lbl_dimmer = QLabel(tr("lbl_dimmer"))
+        self.lbl_dimmer.setFixedWidth(150)
+        dimmer_row.addWidget(self.lbl_dimmer)
+        self.combo_dimmer = QComboBox()
+        self.refresh_dimmer_combo()
+        self.combo_dimmer.currentIndexChanged.connect(self.on_display_opts_changed)
+        dimmer_row.addWidget(self.combo_dimmer, stretch=1)
+        sg_layout.addLayout(dimmer_row)
+
+        oled_row = QHBoxLayout()
+        oled_row.setSpacing(16)
+        self.chk_oled_shift = QCheckBox(tr("chk_oled_shift"))
+        self.chk_oled_shift.setChecked(bool(APP_CONFIG.get("oled_shift", False)))
+        self.chk_oled_shift.stateChanged.connect(self.on_display_opts_changed)
+        self.chk_oled_black = QCheckBox(tr("chk_oled_black"))
+        self.chk_oled_black.setChecked(bool(APP_CONFIG.get("oled_black", False)))
+        self.chk_oled_black.stateChanged.connect(self.on_display_opts_changed)
+        oled_row.addWidget(self.chk_oled_shift)
+        oled_row.addWidget(self.chk_oled_black)
+        oled_row.addStretch()
+        sg_layout.addLayout(oled_row)
+
+        layout.addWidget(screen_card)
+
+        # Карточка 3: СЕТЬ И ДОСТУП (IP + PIN)
+        net_card, ng_layout, self.hdr_net = self.make_card(tr("sec_net"))
+
         net_row = QHBoxLayout()
         self.lbl_adapter = QLabel(tr("lbl_adapter"))
+        self.lbl_adapter.setFixedWidth(150)
         net_row.addWidget(self.lbl_adapter)
         self.combo_ip = QComboBox()
+        self.combo_ip.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.combo_ip.setMinimumContentsLength(16)
         self.refresh_ip_combo()
         self.combo_ip.currentIndexChanged.connect(self.on_ip_selected)
         net_row.addWidget(self.combo_ip, stretch=1)
@@ -2482,48 +4982,107 @@ class DashboardEditor(QMainWindow):
         ng_layout.addLayout(net_row)
 
         self.lbl_ip_hint = QLabel(tr("lbl_adapter_hint"))
-        self.lbl_ip_hint.setStyleSheet("color: #b8ad9e; font-size: 12px;")
+        self.lbl_ip_hint.setWordWrap(True)
+        self.lbl_ip_hint.setProperty("muted", True)
         ng_layout.addWidget(self.lbl_ip_hint)
-        layout.addWidget(self.net_group)
 
-        # Автозапуск: Windows (реестр) / Linux (systemd --user)
-        self.auto_group = QGroupBox(tr("sec_autostart_linux") if IS_LINUX else tr("sec_autostart"))
-        ag_layout = QHBoxLayout(self.auto_group)
+        ng_layout.addWidget(self.make_divider())
+
+        pin_row = QHBoxLayout()
+        self.settings_pin_lbl = QLabel(f"{tr('pin_current')}  {APP_CONFIG['pin']}")
+        self.settings_pin_lbl.setObjectName("pinBadge")
+        self.btn_regen_pin = QPushButton(tr("btn_regen_pin"))
+        self.btn_regen_pin.clicked.connect(self.regenerate_pin)
+        pin_row.addWidget(self.settings_pin_lbl)
+        pin_row.addStretch()
+        pin_row.addWidget(self.btn_regen_pin)
+        ng_layout.addLayout(pin_row)
+
+        layout.addWidget(net_card)
+
+        # Карточка 4: СИСТЕМА (Автозапуск + Steam Deck)
+        sys_card, sc_layout, self.hdr_system = self.make_card(tr("sec_system"))
+
+        ag_layout = QHBoxLayout()
         self.ag_lbl = QLabel(tr("autostart_linux_lbl") if IS_LINUX else tr("autostart_lbl"))
         self.ag_lbl.setWordWrap(True)
         self.btn_autostart = QPushButton()
         self.btn_autostart.clicked.connect(self.toggle_autostart)
         self.refresh_autostart_button()
-        ag_layout.addWidget(self.ag_lbl)
+        ag_layout.addWidget(self.ag_lbl, stretch=1)
         ag_layout.addWidget(self.btn_autostart)
-        layout.addWidget(self.auto_group)
+        sc_layout.addLayout(ag_layout)
 
-        # Интеграция со Steam Deck / Steam Gaming Mode (shortcuts.vdf)
-        self.steam_group = QGroupBox(tr("sec_steam"))
-        sg_steam_layout = QVBoxLayout(self.steam_group)
+        sc_layout.addWidget(self.make_divider())
+
+        steam_row = QHBoxLayout()
         self.lbl_steam_hint = QLabel(tr("steam_lbl"))
-        self.lbl_steam_hint.setStyleSheet("color: #b8ad9e; font-size: 12px;")
         self.lbl_steam_hint.setWordWrap(True)
-        sg_steam_layout.addWidget(self.lbl_steam_hint)
-
         self.btn_steam = QPushButton(tr("btn_add_to_steam"))
-        self.btn_steam.setStyleSheet("background-color: #171a21; border-color: #66c0f4; color: #66c0f4; font-weight: bold; padding: 8px 14px;")
         self.btn_steam.clicked.connect(self.on_add_to_steam_clicked)
-        sg_steam_layout.addWidget(self.btn_steam)
-        layout.addWidget(self.steam_group)
+        steam_row.addWidget(self.lbl_steam_hint, stretch=1)
+        steam_row.addWidget(self.btn_steam)
+        sc_layout.addLayout(steam_row)
 
-        self.pin_group = QGroupBox(tr("sec_pin"))
-        pg_layout = QHBoxLayout(self.pin_group)
-        self.settings_pin_lbl = QLabel(f"{tr('pin_current')} {APP_CONFIG['pin']}")
-        self.settings_pin_lbl.setStyleSheet("font-size: 14px; color: #e6b800; font-weight: bold;")
-        self.btn_regen_pin = QPushButton(tr("btn_regen_pin"))
-        self.btn_regen_pin.clicked.connect(self.regenerate_pin)
-        pg_layout.addWidget(self.settings_pin_lbl)
-        pg_layout.addStretch()
-        pg_layout.addWidget(self.btn_regen_pin)
-        layout.addWidget(self.pin_group)
-
+        layout.addWidget(sys_card)
         layout.addStretch()
+        scroll.setWidget(container)
+        outer_layout.addWidget(scroll)
+
+    def refresh_ui_mode_combo(self):
+        if not hasattr(self, 'combo_ui_mode'):
+            return
+        self.combo_ui_mode.blockSignals(True)
+        self.combo_ui_mode.clear()
+        self.combo_ui_mode.addItem("🌙  " + tr("ui_dark"), "dark")
+        self.combo_ui_mode.addItem("☀  " + tr("ui_light"), "light")
+        cur_mode = APP_CONFIG.get("ui_mode", "dark")
+        self.combo_ui_mode.setCurrentIndex(1 if cur_mode == "light" else 0)
+        self.combo_ui_mode.blockSignals(False)
+
+    def on_ui_mode_changed(self):
+        mode = self.combo_ui_mode.currentData()
+        if mode and mode != APP_CONFIG.get("ui_mode", "dark"):
+            self.apply_ui_mode(mode)
+
+    def refresh_dimmer_combo(self):
+        if not hasattr(self, 'combo_dimmer'):
+            return
+        self.combo_dimmer.blockSignals(True)
+        self.combo_dimmer.clear()
+        items = [
+            (100, tr("dimmer_100")),
+            (75, tr("dimmer_75")),
+            (50, tr("dimmer_50")),
+            (25, tr("dimmer_25")),
+        ]
+        cur_dim = int(APP_CONFIG.get("dimmer", 100))
+        sel = 0
+        for idx, (val, label) in enumerate(items):
+            self.combo_dimmer.addItem(label, val)
+            if abs(cur_dim - val) <= 12:
+                sel = idx
+        self.combo_dimmer.setCurrentIndex(sel)
+        self.combo_dimmer.blockSignals(False)
+
+    def on_display_opts_changed(self):
+        dim_val = self.combo_dimmer.currentData() if hasattr(self, 'combo_dimmer') else 100
+        if dim_val is None:
+            dim_val = 100
+        oled_shift = bool(self.chk_oled_shift.isChecked()) if hasattr(self, 'chk_oled_shift') else False
+        oled_black = bool(self.chk_oled_black.isChecked()) if hasattr(self, 'chk_oled_black') else False
+        APP_CONFIG["dimmer"] = int(dim_val)
+        APP_CONFIG["oled_shift"] = oled_shift
+        APP_CONFIG["oled_black"] = oled_black
+        save_config(APP_CONFIG)
+        msg = json.dumps({
+            "action": "set_display_opts",
+            "dimmer": int(dim_val),
+            "oled_shift": oled_shift,
+            "oled_black": oled_black
+        }, ensure_ascii=False)
+        if ws_loop and ws_loop.is_running():
+            asyncio.run_coroutine_threadsafe(broadcast_message(msg), ws_loop)
 
     def refresh_lang_combo(self):
         self.combo_lang.blockSignals(True)
@@ -2547,7 +5106,7 @@ class DashboardEditor(QMainWindow):
         cur_lang = APP_CONFIG.get("language", "ru")
         theme_names = ALL_LANGUAGES.get(cur_lang, {}).get("theme_names", {})
         sel_idx = 0
-        for i, t_key in enumerate(["cult", "stardew", "twilight"]):
+        for i, t_key in enumerate(["eclipse", "cult", "stardew", "twilight", "crimson", "minecraft"]):
             display_name = theme_names.get(t_key, THEMES.get(t_key, {}).get("id", t_key).capitalize())
             self.combo_theme.addItem(display_name, t_key)
             if t_key == cur_theme:
@@ -2555,14 +5114,53 @@ class DashboardEditor(QMainWindow):
         self.combo_theme.setCurrentIndex(sel_idx)
         self.combo_theme.blockSignals(False)
 
+    def refresh_font_combo(self):
+        self.combo_font.blockSignals(True)
+        self.combo_font.clear()
+        cur_font = APP_CONFIG.get("font", "auto")
+        font_items = [
+            ("auto", tr("font_auto")),
+            ("sans", tr("font_sans")),
+            ("serif", tr("font_serif")),
+            ("mono", tr("font_mono")),
+            ("display", tr("font_display")),
+            ("iphone_bold", tr("font_iphone_bold")),
+            ("ultra_bold", tr("font_ultra_bold")),
+            ("smooth", tr("font_smooth")),
+            ("thin", tr("font_thin")),
+            ("elegant", tr("font_elegant")),
+            ("minecraft", tr("font_minecraft")),
+        ]
+        sel_idx = 0
+        for i, (f_key, f_label) in enumerate(font_items):
+            self.combo_font.addItem(f_label, f_key)
+            if f_key == cur_font:
+                sel_idx = i
+        self.combo_font.setCurrentIndex(sel_idx)
+        self.combo_font.blockSignals(False)
+
+    def on_font_changed(self):
+        new_font = self.combo_font.currentData()
+        if not new_font or new_font == APP_CONFIG.get("font"):
+            return
+        APP_CONFIG["font"] = new_font
+        save_config(APP_CONFIG)
+        for card in self.added_widgets:
+            card.update_inner_layout()
+        msg = json.dumps({
+            "action": "set_font",
+            "font": new_font
+        }, ensure_ascii=False)
+        if ws_loop and ws_loop.is_running():
+            asyncio.run_coroutine_threadsafe(broadcast_message(msg), ws_loop)
+
     def refresh_presets_combo(self):
         self.combo_presets.blockSignals(True)
         self.combo_presets.clear()
         self.combo_presets.addItem(tr("profile_phone_h"), (640, 360))
-        self.combo_presets.addItem(tr("profile_phone_v"), (360, 640))
+        self.combo_presets.addItem(tr("profile_phone_modern"), (780, 360))
         self.combo_presets.addItem(tr("profile_phone_wide"), (800, 360))
         self.combo_presets.addItem(tr("profile_tablet_h"), (1024, 600))
-        self.combo_presets.addItem(tr("profile_tablet_v"), (600, 1024))
         self.combo_presets.blockSignals(False)
 
     def on_language_changed(self):
@@ -2605,11 +5203,11 @@ class DashboardEditor(QMainWindow):
 
     def apply_theme(self, theme_code):
         theme_cfg = THEMES.get(theme_code, THEMES["cult"])
-        self.setStyleSheet(theme_cfg["style"])
-        if hasattr(self, 'scene') and self.scene:
-            self.scene.setBackgroundBrush(QBrush(QColor(theme_cfg.get("scene_bg", "#161216"))))
         if hasattr(self, 'border_rect') and self.border_rect:
-            self.border_rect.setPen(QPen(QColor(theme_cfg.get("border", "#8a1c1c")), 2))
+            self.border_rect.setPen(QPen(Qt.PenStyle.NoPen))
+            self.border_rect.setBrush(QBrush(QColor(theme_cfg.get("scene_bg", "#161216"))))
+        if hasattr(self, 'view') and self.view:
+            self.view.viewport().update()
         
         cur_lang = APP_CONFIG.get("language", "ru")
         theme_names = ALL_LANGUAGES.get(cur_lang, {}).get("theme_names", {})
@@ -2626,37 +5224,51 @@ class DashboardEditor(QMainWindow):
         display_name = theme_names.get(cur_theme, cur_theme.capitalize())
         self.setWindowTitle(f"{tr('app_title')} — {display_name} | PIN: {APP_CONFIG['pin']}")
 
-        self.tabs.setTabText(0, tr("tab_altar"))
-        self.tabs.setTabText(1, tr("tab_omens"))
-        self.tabs.setTabText(2, tr("tab_settings"))
+        self.brand_lbl.setText(tr("app_title"))
+        nav_texts = [
+            "🕯  " + tr("tab_altar"),
+            "🔔  " + tr("tab_omens"),
+            "⚙  " + tr("tab_settings"),
+        ]
+        for i, txt in enumerate(nav_texts):
+            if i < len(self.nav_btns):
+                self.nav_btns[i].setText(txt)
+        cur_idx = self.tabs.currentIndex()
+        titles = [tr("tab_altar"), tr("tab_omens"), tr("tab_settings")]
+        if 0 <= cur_idx < len(titles):
+            self.section_title.setText(titles[cur_idx])
 
         self.ip_btn.setToolTip(tr("copy_tooltip"))
         self.btn_qr.setToolTip(tr("qr_tooltip"))
-        self.btn_about.setText(tr("btn_about"))
-        self.btn_deploy.setText(tr("btn_deploy"))
+        self.btn_about.setText("♡ " + tr("btn_about"))
+        self.btn_github.setText("↗ " + tr("btn_github"))
+        self.btn_deploy.setText("🔥  " + tr("btn_deploy"))
+        self.update_quick_lang_buttons()
+        self.update_ui_mode_button()
 
-        self.btn_save.setText(tr("btn_save_preset"))
-        self.btn_load.setText(tr("btn_load_preset"))
-        self.btn_del_sel.setText(tr("btn_del_selected"))
-        self.btn_clear.setText(tr("btn_clear_canvas"))
+        self.btn_save.setText("💾 " + tr("btn_save_preset"))
+        self.btn_load.setText("📂 " + tr("btn_load_preset"))
+        self.btn_del_sel.setText("🗑 " + tr("btn_del_selected"))
+        self.btn_clear.setText("✕ " + tr("btn_clear_canvas"))
+        self.lbl_add_widgets.setText(tr("lbl_add_widgets"))
         self.btn_clock.setText(tr("w_clock"))
         self.btn_cpu.setText(tr("w_cpu"))
         self.btn_ram.setText(tr("w_ram"))
         self.btn_disk.setText(tr("w_disk"))
         self.btn_uptime.setText(tr("w_uptime"))
+        self.btn_battery.setText(tr("w_battery"))
+        self.btn_temp.setText(tr("w_temp"))
+        self.btn_network.setText(tr("w_network"))
         self.btn_spotify.setText(tr("w_spotify"))
         self.btn_volume.setText(tr("w_volume"))
         self.btn_app.setText(tr("w_launcher"))
         self.btn_img.setText(tr("w_image"))
+        self.btn_omen.setText(tr("w_omen"))
+        self.lbl_page.setText(tr("lbl_page"))
+        self.update_clients_badge()
 
         self.omens_info_lbl.setText(tr("omens_info"))
-        if IS_WINDOWS:
-            self.omens_status_lbl.setText(tr("omens_status_ok") if WINRT_AVAILABLE else tr("omens_status_no_winrt"))
-        elif IS_LINUX:
-            self.omens_status_lbl.setText(tr("omens_status_linux") if shutil.which("dbus-monitor") else "⚠️ dbus-monitor не найден в PATH.")
-        else:
-            self.omens_status_lbl.setText("⚠️ Платформа не поддерживает перехват уведомлений.")
-        self.omens_group.setTitle(tr("omens_group"))
+        self.omens_group_hdr.setText(tr("omens_group"))
         self.chk_tg.setText(tr("omen_tg"))
         self.chk_dc.setText(tr("omen_dc"))
         self.chk_st.setText(tr("omen_st"))
@@ -2664,38 +5276,43 @@ class DashboardEditor(QMainWindow):
         self.btn_test_dc.setText(tr("btn_test_omen"))
         self.btn_test_st.setText(tr("btn_test_omen"))
 
-        self.lang_group.setTitle(tr("sec_lang"))
+        self.hdr_appearance.setText(tr("sec_appearance"))
+        self.lbl_ui_mode.setText(tr("sec_ui_mode") + ":")
+        self.refresh_ui_mode_combo()
         self.lbl_lang.setText(tr("sec_lang") + ":")
-        self.theme_group.setTitle(tr("sec_theme"))
         self.lbl_theme.setText(tr("sec_theme") + ":")
         self.refresh_theme_combo()
+        self.lbl_font.setText(tr("sec_font") + ":")
+        self.refresh_font_combo()
 
-        self.screen_group.setTitle(tr("sec_canvas"))
+        self.hdr_canvas.setText(tr("sec_canvas"))
         self.lbl_preset.setText(tr("lbl_profile"))
         self.refresh_presets_combo()
+        self.lbl_orient.setText(tr("lbl_orientation"))
+        self.btn_orient_h.setText(tr("orient_h"))
+        self.btn_orient_v.setText(tr("orient_v"))
         self.lbl_w.setText(tr("lbl_width"))
         self.lbl_h.setText(tr("lbl_height"))
         self.btn_apply_res.setText(tr("btn_apply_res"))
+        self.lbl_dimmer.setText(tr("lbl_dimmer"))
+        self.refresh_dimmer_combo()
+        self.chk_oled_shift.setText(tr("chk_oled_shift"))
+        self.chk_oled_black.setText(tr("chk_oled_black"))
 
-        self.net_group.setTitle(tr("sec_net"))
+        self.hdr_net.setText(tr("sec_net"))
         self.lbl_adapter.setText(tr("lbl_adapter"))
         self.btn_refresh_ips.setText(tr("btn_refresh"))
         self.btn_refresh_ips.setToolTip(tr("refresh_ip_tooltip"))
         self.lbl_ip_hint.setText(tr("lbl_adapter_hint"))
         self.refresh_ip_combo()
+        self.settings_pin_lbl.setText(f"{tr('pin_current')}  {APP_CONFIG['pin']}")
+        self.btn_regen_pin.setText(tr("btn_regen_pin"))
 
-        self.auto_group.setTitle(tr("sec_autostart_linux") if IS_LINUX else tr("sec_autostart"))
+        self.hdr_system.setText(tr("sec_system"))
         self.ag_lbl.setText(tr("autostart_linux_lbl") if IS_LINUX else tr("autostart_lbl"))
         self.refresh_autostart_button()
-
-        if hasattr(self, 'steam_group'):
-            self.steam_group.setTitle(tr("sec_steam"))
-            self.lbl_steam_hint.setText(tr("steam_lbl"))
-            self.btn_steam.setText(tr("btn_add_to_steam"))
-
-        self.pin_group.setTitle(tr("sec_pin"))
-        self.settings_pin_lbl.setText(f"{tr('pin_current')} {APP_CONFIG['pin']}")
-        self.btn_regen_pin.setText(tr("btn_regen_pin"))
+        self.lbl_steam_hint.setText(tr("steam_lbl"))
+        self.btn_steam.setText(tr("btn_add_to_steam"))
 
         for card in self.added_widgets:
             card.update_theme_style(cur_theme, cur_lang)
@@ -2739,7 +5356,7 @@ class DashboardEditor(QMainWindow):
 
     def update_ip_button(self):
         if hasattr(self, 'ip_btn'):
-            self.ip_btn.setText(f"🌐 {self.current_ip}:8888")
+            self.ip_btn.setText(f"{self.current_ip}:8888")
 
     def copy_ip_link(self):
         url = f"http://{self.current_ip}:8888"
@@ -2752,7 +5369,7 @@ class DashboardEditor(QMainWindow):
         dlg.exec()
 
     def closeEvent(self, event):
-        if self.app_manager and self.app_manager.has_tray():
+        if self.app_manager and self.app_manager.has_tray() and not getattr(self.app_manager, 'is_exiting', False):
             event.ignore()
             self.app_manager.minimize_editor()
         else:
@@ -2767,6 +5384,8 @@ class DashboardEditor(QMainWindow):
             print(f"Ошибка фонового сохранения пресета: {e}")
 
     def cleanup_for_tray(self):
+        if hasattr(self, 'clients_timer') and self.clients_timer:
+            self.clients_timer.stop()
         for card in self.added_widgets:
             if card.movie:
                 try:
@@ -2776,16 +5395,42 @@ class DashboardEditor(QMainWindow):
                     pass
                 card.movie = None
         self.scene.clear()
+        self.added_widgets.clear()
+
+    def update_orientation_buttons(self, is_horizontal):
+        self.btn_orient_h.setChecked(is_horizontal)
+        self.btn_orient_v.setChecked(not is_horizontal)
+        self.btn_orient_h.setProperty("activeToggle", is_horizontal)
+        self.btn_orient_v.setProperty("activeToggle", not is_horizontal)
+        self.repolish(self.btn_orient_h)
+        self.repolish(self.btn_orient_v)
+
+    def set_orientation(self, horizontal=True):
+        w = self.spin_w.value()
+        h = self.spin_h.value()
+        if horizontal and w < h:
+            self.spin_w.setValue(h)
+            self.spin_h.setValue(w)
+        elif not horizontal and w > h:
+            self.spin_w.setValue(h)
+            self.spin_h.setValue(w)
+        self.update_orientation_buttons(horizontal)
+        self.apply_screen_size(silent=True)
 
     def on_preset_selected(self):
         dims = self.combo_presets.currentData()
         if dims:
-            self.spin_w.setValue(dims[0])
-            self.spin_h.setValue(dims[1])
+            w, h = dims[0], dims[1]
+            if self.btn_orient_v.isChecked() and w > h:
+                w, h = h, w
+            self.spin_w.setValue(w)
+            self.spin_h.setValue(h)
 
-    def apply_screen_size(self):
+    def apply_screen_size(self, silent=False):
         new_w = self.spin_w.value()
         new_h = self.spin_h.value()
+
+        self.update_orientation_buttons(new_w >= new_h)
         APP_CONFIG["screen_w"] = new_w
         APP_CONFIG["screen_h"] = new_h
         save_config(APP_CONFIG)
@@ -2793,6 +5438,8 @@ class DashboardEditor(QMainWindow):
         self.scene.setSceneRect(0, 0, new_w, new_h)
         self.border_rect.setRect(0, 0, new_w, new_h)
         self.res_badge.setText(f"📐 {new_w}×{new_h}")
+        if hasattr(self, 'view') and self.view:
+            self.view.fit_canvas()
 
         all_items = list(self.added_widgets)
         if self.notify_anchor:
@@ -2802,17 +5449,21 @@ class DashboardEditor(QMainWindow):
             clamped_y = max(0.0, min(item.y(), float(max(0, new_h - item.card_h))))
             item.setPos(clamped_x, clamped_y)
 
-        QMessageBox.information(self, tr("canvas_updated_title"), tr("canvas_updated_text", w=new_w, h=new_h))
+        if not silent:
+            QMessageBox.information(self, tr("canvas_updated_title"), tr("canvas_updated_text", w=new_w, h=new_h))
 
     def refresh_autostart_button(self):
         if is_autostart_enabled():
             txt = tr("autostart_linux_on") if IS_LINUX else tr("autostart_on")
             self.btn_autostart.setText(txt)
-            self.btn_autostart.setStyleSheet("background-color: #152b1b; border-color: #1db954; color: #1db954; padding: 8px 12px;")
+            self.btn_autostart.setProperty("okBtn", True)
+            self.btn_autostart.setProperty("accentBtn", False)
         else:
             txt = tr("autostart_linux_off") if IS_LINUX else tr("autostart_off")
             self.btn_autostart.setText(txt)
-            self.btn_autostart.setStyleSheet("background-color: #241d24; border-color: #e6b800; color: #e6b800; padding: 8px 12px;")
+            self.btn_autostart.setProperty("okBtn", False)
+            self.btn_autostart.setProperty("accentBtn", True)
+        self.repolish(self.btn_autostart)
 
     def toggle_autostart(self):
         currently_on = is_autostart_enabled()
@@ -2855,9 +5506,18 @@ class DashboardEditor(QMainWindow):
         QMessageBox.information(self, tr("btn_regen_pin"), f"{tr('pin_current')} {new_pin}")
 
     def add_widget(self, w_type, title, default_text, color, width, height,
-                   x=40, y=40, app_id=None, app_path=None, media_file=None):
-        card = CultWidgetCard(w_type, title, default_text, color, width, height, app_id, app_path, media_file)
+                   x=40, y=40, app_id=None, app_path=None, media_file=None, page=None,
+                   custom_title=None, custom_color=None, custom_bg=None,
+                   show_seconds=True, show_date=False):
+        target_page = self.current_page if page is None else int(page)
+        card = CultWidgetCard(
+            w_type, title, default_text, color, width, height,
+            app_id, app_path, media_file, page=target_page,
+            custom_title=custom_title, custom_color=custom_color, custom_bg=custom_bg,
+            show_seconds=show_seconds, show_date=show_date
+        )
         card.setPos(x, y)
+        card.setVisible(target_page == self.current_page)
         self.scene.addItem(card)
         self.added_widgets.append(card)
 
@@ -2875,15 +5535,17 @@ class DashboardEditor(QMainWindow):
         if not ok or not label.strip():
             return
 
+        self.push_undo_snapshot()
         app_id = f"app_{random.randint(10000, 99999)}"
         registered_apps[app_id] = file_path
 
         cur_t = APP_CONFIG.get("theme", "cult")
         accent = THEMES.get(cur_t, THEMES["cult"]).get("accents", {}).get("launcher", "#e6b800")
         title = get_theme_title("launcher")
+        sw, sh = self.scaled_widget_size(190, 70)
         self.add_widget(
             "launcher", title, label.strip(), accent, 
-            width=190, height=70, app_id=app_id, app_path=file_path
+            width=sw, height=sh, app_id=app_id, app_path=file_path, page=self.current_page
         )
 
     def add_image_widget(self):
@@ -2902,14 +5564,18 @@ class DashboardEditor(QMainWindow):
             QMessageBox.warning(self, tr("w_image"), tr("image_copy_error", err=str(e)))
             return
 
+        self.push_undo_snapshot()
         cur_t = APP_CONFIG.get("theme", "cult")
         accent = THEMES.get(cur_t, THEMES["cult"]).get("accents", {}).get("launcher", "#8a1c1c")
+        sw, sh = self.scaled_widget_size(140, 140)
         self.add_widget(
             "image", "ИКОНА", "", accent,
-            width=140, height=140, media_file=new_filename
+            width=sw, height=sh, media_file=new_filename, page=self.current_page
         )
 
-    def clear_canvas(self):
+    def clear_canvas(self, record_undo=True):
+        if record_undo and self.added_widgets:
+            self.push_undo_snapshot()
         for card in self.added_widgets:
             if card.movie:
                 try:
@@ -2926,6 +5592,17 @@ class DashboardEditor(QMainWindow):
     def build_layout_list(self):
         layout_data = []
         for card in self.added_widgets:
+            if card.w_type == "notify_anchor":
+                side = min(card.card_w, card.card_h)
+                layout_data.append({
+                    "type": "notify_anchor",
+                    "w": side,
+                    "h": side,
+                    "x": int(card.x()),
+                    "y": int(card.y()),
+                    "page": getattr(card, "page", 0)
+                })
+                continue
             item_info = {
                 "type": card.w_type,
                 "title": card.card_title,
@@ -2934,24 +5611,24 @@ class DashboardEditor(QMainWindow):
                 "w": card.card_w,
                 "h": card.card_h,
                 "x": int(card.x()),
-                "y": int(card.y())
+                "y": int(card.y()),
+                "page": getattr(card, "page", 0)
             }
+            if card.custom_title:
+                item_info["custom_title"] = card.custom_title
+            if card.custom_color:
+                item_info["custom_color"] = card.custom_color
+            if card.custom_bg:
+                item_info["custom_bg"] = card.custom_bg
+            if card.w_type == "clock":
+                item_info["show_seconds"] = bool(card.show_seconds)
+                item_info["show_date"] = bool(card.show_date)
             if card.w_type == "launcher":
                 item_info["id"] = card.app_id
                 item_info["path"] = card.app_path
             elif card.w_type == "image":
                 item_info["file"] = card.media_file
             layout_data.append(item_info)
-
-        if self.notify_anchor:
-            side = min(self.notify_anchor.card_w, self.notify_anchor.card_h)
-            layout_data.append({
-                "type": "notify_anchor",
-                "w": side,
-                "h": side,
-                "x": int(self.notify_anchor.x()),
-                "y": int(self.notify_anchor.y())
-            })
         return layout_data
 
     def make_layout_packet(self, layout_data):
@@ -2963,6 +5640,10 @@ class DashboardEditor(QMainWindow):
             "screen_w": APP_CONFIG["screen_w"],
             "screen_h": APP_CONFIG["screen_h"],
             "theme": current_theme,
+            "font": APP_CONFIG.get("font", "auto"),
+            "dimmer": APP_CONFIG.get("dimmer", 100),
+            "oled_shift": bool(APP_CONFIG.get("oled_shift", False)),
+            "oled_black": bool(APP_CONFIG.get("oled_black", False)),
             "theme_titles": lang_dict.get("theme_titles", {}).get(current_theme, {}),
             "widgets": layout_data
         }, ensure_ascii=False)
@@ -2984,7 +5665,7 @@ class DashboardEditor(QMainWindow):
         try:
             with open(PRESET_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            self.clear_canvas()
+            self.clear_canvas(record_undo=False)
             anchor_found = False
 
             cur_t = APP_CONFIG.get("theme", "cult")
@@ -2992,10 +5673,8 @@ class DashboardEditor(QMainWindow):
 
             for item in data:
                 if item["type"] == "notify_anchor":
-                    if self.notify_anchor:
-                        self.scene.removeItem(self.notify_anchor)
-                        self.notify_anchor = None
-                    self.ensure_notify_anchor(item["x"], item["y"], item["w"], item["h"])
+                    item_page = int(item.get("page", 0))
+                    self.ensure_notify_anchor(item["x"], item["y"], item["w"], item["h"], page=item_page)
                     anchor_found = True
                     continue
 
@@ -3006,9 +5685,15 @@ class DashboardEditor(QMainWindow):
                     registered_apps[app_id] = app_path
 
                 card_title = get_theme_title(item["type"], cur_t, cur_l) if item["type"] != "image" else item["title"]
+                item_page = int(item.get("page", 0))
                 self.add_widget(
                     item["type"], card_title, item["label"], item["color"],
-                    item["w"], item["h"], item["x"], item["y"], app_id, app_path, media_file
+                    item["w"], item["h"], item["x"], item["y"], app_id, app_path, media_file, page=item_page,
+                    custom_title=item.get("custom_title"),
+                    custom_color=item.get("custom_color"),
+                    custom_bg=item.get("custom_bg"),
+                    show_seconds=item.get("show_seconds", True),
+                    show_date=item.get("show_date", False)
                 )
 
             if not anchor_found:
@@ -3025,6 +5710,7 @@ class DashboardEditor(QMainWindow):
     def deploy_to_phone(self):
         global current_layout_json
         layout_data = self.build_layout_list()
+        self.save_preset_silent()
         current_layout_json = self.make_layout_packet(layout_data)
         
         if ws_loop and ws_loop.is_running():
@@ -3048,6 +5734,7 @@ class AppManager:
         self.action_open = None
         self.action_exit = None
         self.has_shown_tray_bubble = False
+        self.is_exiting = False
         self.init_tray()
 
     def has_tray(self):
@@ -3094,30 +5781,21 @@ class AppManager:
     def apply_tray_theme(self):
         if not hasattr(self, 'tray_menu') or not self.tray_menu:
             return
-        cur_t = APP_CONFIG.get("theme", "cult")
-        if cur_t == "stardew":
+        if APP_CONFIG.get("ui_mode", "dark") == "light":
             self.tray_menu.setStyleSheet("""
-                QMenu { background-color: #201712; color: #f7ebd2; border: 1px solid #8c5826; font-family: Georgia; }
-                QMenu::item { padding: 6px 20px 6px 12px; }
-                QMenu::item:selected { background-color: #442a17; color: #ffd966; }
-                QMenu::item:disabled { color: #8a7e72; }
-                QMenu::separator { height: 1px; background-color: #5a381b; margin: 4px 0; }
-            """)
-        elif cur_t == "twilight":
-            self.tray_menu.setStyleSheet("""
-                QMenu { background-color: #191722; color: #e6e4f0; border: 1px solid #3b354d; font-family: sans-serif; }
-                QMenu::item { padding: 6px 20px 6px 12px; }
-                QMenu::item:selected { background-color: #2e2a3d; color: #9b72f3; }
-                QMenu::item:disabled { color: #6a6480; }
-                QMenu::separator { height: 1px; background-color: #322d42; margin: 4px 0; }
+                QMenu { background-color: #e4e7ed; color: #181c24; border: 1px solid #b8becb; font-family: "Segoe UI", sans-serif; border-radius: 6px; padding: 4px; }
+                QMenu::item { padding: 6px 20px 6px 12px; border-radius: 4px; }
+                QMenu::item:selected { background-color: #efe0d4; color: #9a3412; }
+                QMenu::item:disabled { color: #64748b; }
+                QMenu::separator { height: 1px; background-color: #c8cdd8; margin: 4px 6px; }
             """)
         else:
             self.tray_menu.setStyleSheet("""
-                QMenu { background-color: #1c171c; color: #f2ebd9; border: 1px solid #8a1c1c; font-family: Georgia; }
-                QMenu::item { padding: 6px 20px 6px 12px; }
-                QMenu::item:selected { background-color: #38252b; color: #e6b800; }
-                QMenu::item:disabled { color: #8a7e72; }
-                QMenu::separator { height: 1px; background-color: #4a151b; margin: 4px 0; }
+                QMenu { background-color: #151822; color: #edf0f7; border: 1px solid #262c3f; font-family: "Segoe UI", sans-serif; border-radius: 6px; padding: 4px; }
+                QMenu::item { padding: 6px 20px 6px 12px; border-radius: 4px; }
+                QMenu::item:selected { background-color: #2c221b; color: #fb923c; }
+                QMenu::item:disabled { color: #64748b; }
+                QMenu::separator { height: 1px; background-color: #23283a; margin: 4px 6px; }
             """)
 
     def update_tray_texts(self):
@@ -3183,7 +5861,9 @@ class AppManager:
         dlg.exec()
 
     def exit_app(self):
+        self.is_exiting = True
         if self.editor:
+            self.editor.save_preset_silent()
             self.editor.cleanup_for_tray()
             self.editor.close()
             self.editor = None

@@ -36,6 +36,7 @@ jobs:
             --add-data "cult_altar.ico;." `
             --add-data "languages.json;." `
             --add-data "cult_preset.json;." `
+            --add-data "onboarding;onboarding" `
             PC_Editor.py
 
       - name: Upload Windows Executable
@@ -79,6 +80,7 @@ jobs:
             --add-data "cult_altar.ico:." \
             --add-data "languages.json:." \
             --add-data "cult_preset.json:." \
+            --add-data "onboarding:onboarding" \
             PC_Editor.py
           chmod +x dist/CultAltar-Linux
 
@@ -117,9 +119,28 @@ jobs:
             release_assets/CultAltar-Windows.exe
             release_assets/CultAltar-Linux
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
-          name: ${{ startsWith(github.ref, 'refs/tags/') && format('Cult Altar Dashboard {0}', github.ref_name) || 'Cult Altar Dashboard (Latest Release)' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && format('Altar Dashboard {0}', github.ref_name) || 'Altar Dashboard (Latest Release)' }}
+          body: |
+            ## ♛ Обновление ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'Latest' }}
+
+            Полностью обновили дизайн программы и добавили много новых функций:
+            - **Новый интерфейс редактора** с тёмной и светлой темой и встроенной инструкцией при первом запуске.
+            - **6 тем оформления и 10 шрифтов** для смартфона + обновлённый экран ожидания под каждую тему.
+            - **Новые виджеты** (температура CPU/GPU, батарея, скорость интернета), **3 страницы** со свайпом и **настройка любого виджета** по правому клику.
+            - **Ночной режим (диммер)** и **защита OLED-экранов**.
+            - **Улучшенная поддержка Steam Deck / Linux** с минимальным потреблением ресурсов.
+
+            📖 **Полное описание, скриншоты и инструкция по установке — [на главной странице проекта (README)](https://github.com/Pyazi/Cult-Altar-Dashboard#readme).**
+
+            ---
+            **Как запустить:**
+            - **Windows:** скачайте и запустите `CultAltar-Windows.exe` ниже.
+            - **Linux / Steam Deck:** выполните в терминале:
+              ```bash
+              curl -sSL https://raw.githubusercontent.com/Pyazi/Cult-Altar-Dashboard/main/install.sh | bash
+              ```
           draft: false
           prerelease: false
-          generate_release_notes: true
+          generate_release_notes: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

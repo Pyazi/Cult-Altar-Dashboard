@@ -154,11 +154,20 @@
             letter-spacing: 1px;
         }
         .sleep-clock {
-            margin-top: 18px;
-            font-size: 28px;
-            color: #d4c8b8;
+            margin-top: 14px;
+            font-size: 46px;
+            font-weight: bold;
+            color: #f2ebd9;
+            letter-spacing: 3px;
+            line-height: 1.05;
+            opacity: 0.92;
+        }
+        .sleep-date {
+            margin-top: 6px;
+            font-size: 19px;
+            color: #b8ad9e;
             letter-spacing: 2px;
-            opacity: 0.75;
+            opacity: 0.85;
         }
 
         @-webkit-keyframes spinRing {
@@ -181,7 +190,11 @@
         /* Внешний контейнер панели и аппаратно ускоренный холст */
         #dashboard-wrapper {
             display: none;
-            position: relative;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
             width: 100%;
             height: 100%;
             background-color: #0b090b;
@@ -247,8 +260,32 @@
             text-overflow: ellipsis;
         }
 
-        .card-clock { border-color: #d4c8b8; }
-        .card-clock .card-header { color: #d92b2b; }
+        .card-clock {
+            border-color: #d4c8b8;
+            display: flex;
+            display: -webkit-flex;
+            flex-direction: column;
+            -webkit-flex-direction: column;
+            align-items: center;
+            -webkit-align-items: center;
+            justify-content: center;
+            -webkit-justify-content: center;
+            text-align: center;
+        }
+        .card-clock .card-header { color: #d92b2b; margin-bottom: 2px; }
+        .card-clock .clock-val {
+            margin: 0;
+            line-height: 1;
+            width: 100%;
+            text-align: center;
+        }
+        .card-clock .clock-date {
+            margin-top: 3px;
+            opacity: 0.78;
+            font-weight: 600;
+            line-height: 1.1;
+            white-space: nowrap;
+        }
 
         .card-cpu { border-color: #d92b2b; }
         .card-cpu .card-header { color: #ff4d4d; }
@@ -261,6 +298,102 @@
 
         .card-uptime { border-color: #66d9ff; }
         .card-uptime .card-header { color: #66d9ff; }
+
+        .card-battery { border-color: #2ecc71; }
+        .card-battery .card-header { color: #2ecc71; }
+        .fill-battery { background: #2ecc71; }
+        .card-battery.bat-charging { border-color: #2ecc71; }
+        .card-battery.bat-charging .fill-battery { background: #2ecc71; }
+        .card-battery.bat-low { border-color: #ef4444; }
+        .card-battery.bat-low .card-header { color: #ef4444; }
+        .card-battery.bat-low .fill-battery { background: #ef4444; }
+        .card-battery.bat-ac { border-color: #66d9ff; }
+        .card-battery.bat-ac .fill-battery { background: #66d9ff; }
+        .bat-sub { font-size: 11px; opacity: 0.78; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .card-temp { border-color: #ff7043; }
+        .card-temp .card-header { color: #ff7043; }
+        .fill-temp { background: #ff7043; }
+
+        .card-network { border-color: #38bdf8; }
+        .card-network .card-header { color: #38bdf8; }
+        .net-val { white-space: nowrap; }
+
+        /* --- НОЧНОЙ ДИММЕР И OLED-ЗАЩИТА --- */
+        #dimmer-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #000000;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 9500;
+            -webkit-transition: opacity 0.3s ease;
+            transition: opacity 0.3s ease;
+        }
+        body.oled-black,
+        body.oled-black #dashboard,
+        body.oled-black #dashboard-wrapper,
+        body.oled-black #sleep-screen {
+            background-color: #000000 !important;
+            background-image: none !important;
+        }
+        body.oled-black .cult-card,
+        body.oled-black .card-spotify,
+        body.oled-black .card-volume,
+        body.oled-black .card-launcher,
+        body.oled-black .card-image {
+            background-color: #000000 !important;
+            box-shadow: none !important;
+        }
+
+        .page-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+        }
+        #page-switcher {
+            display: none;
+            position: fixed;
+            bottom: 14px;
+            left: 50%;
+            -webkit-transform: translateX(-50%);
+            transform: translateX(-50%);
+            z-index: 960;
+            background-color: rgba(18, 15, 18, 0.72);
+            border: 1px solid rgba(138, 28, 28, 0.65);
+            border-radius: 20px;
+            padding: 6px 10px;
+            opacity: 0;
+            pointer-events: none;
+            -webkit-transition: opacity 0.35s ease;
+            transition: opacity 0.35s ease;
+        }
+        #page-switcher.visible {
+            opacity: 0.95;
+            pointer-events: auto;
+        }
+        .page-dot {
+            display: inline-block;
+            vertical-align: middle;
+            width: 8px;
+            height: 8px;
+            margin: 0 4px;
+            border-radius: 4px;
+            border: none;
+            background-color: rgba(184, 173, 158, 0.4);
+            cursor: pointer;
+            -webkit-transition: width 0.25s ease, background-color 0.25s ease;
+            transition: width 0.25s ease, background-color 0.25s ease;
+        }
+        .page-dot.active {
+            width: 20px;
+            background-color: #e6b800;
+        }
 
         .card-launcher {
             background-color: #2b1419;
@@ -486,11 +619,18 @@
         body.theme-stardew #sleep-screen {
             background: radial-gradient(circle, #382516 0%, #170f08 100%);
         }
-        body.theme-stardew .crown-core { color: #ffd966; }
+        body.theme-stardew .crown-core { color: #ffd966; font-size: 42px; }
         body.theme-stardew .ritual-ring {
-            border-color: #8c5826;
-            box-shadow: 0 0 18px rgba(140, 88, 38, 0.4);
+            border-color: #ffd966;
+            box-shadow: 0 0 18px rgba(255, 217, 102, 0.35);
         }
+        body.theme-stardew .ritual-ring::before {
+            border-color: #b87333;
+        }
+        body.theme-stardew .sleep-title { color: #ffd966; }
+        body.theme-stardew .sleep-sub { color: #dfc8a8; }
+        body.theme-stardew .sleep-clock { color: #f7ebd2; }
+        body.theme-stardew .sleep-date { color: #ffd966; }
         body.theme-stardew #dashboard {
             background-color: #2b1c12;
             background-image: 
@@ -533,10 +673,50 @@
         }
         body.theme-stardew .card-spotify .card-header { color: #2e7d32; }
         body.theme-stardew .spotify-track { color: #3e2410; }
+        body.theme-stardew .card-clock { border-color: #8c5826; }
+        body.theme-stardew .card-clock .card-header { color: #7c4a1e; }
+        body.theme-stardew .card-cpu { border-color: #b5382a; }
+        body.theme-stardew .card-cpu .card-header { color: #b5382a; }
+        body.theme-stardew .fill-cpu { background-color: #b5382a; }
+        body.theme-stardew .card-ram { border-color: #b8860b; }
+        body.theme-stardew .card-ram .card-header { color: #9a6f06; }
+        body.theme-stardew .fill-ram { background-color: #b8860b; }
+        body.theme-stardew .card-disk { border-color: #7b4b94; }
+        body.theme-stardew .card-disk .card-header { color: #7b4b94; }
+        body.theme-stardew .fill-disk { background-color: #7b4b94; }
+        body.theme-stardew .card-uptime { border-color: #296999; }
+        body.theme-stardew .card-uptime .card-header { color: #296999; }
+        body.theme-stardew .card-battery { border-color: #2e7d32; }
+        body.theme-stardew .card-battery .card-header { color: #2e7d32; }
+        body.theme-stardew .fill-battery { background-color: #2e7d32; }
+        body.theme-stardew .card-battery.bat-low { border-color: #b5382a; }
+        body.theme-stardew .card-battery.bat-low .card-header { color: #b5382a; }
+        body.theme-stardew .card-battery.bat-low .fill-battery { background-color: #b5382a; }
+        body.theme-stardew .card-temp { border-color: #d35400; }
+        body.theme-stardew .card-temp .card-header { color: #d35400; }
+        body.theme-stardew .fill-temp { background-color: #d35400; }
+        body.theme-stardew #page-switcher { background-color: rgba(32, 23, 18, 0.78); border-color: rgba(140, 88, 38, 0.7); }
+        body.theme-stardew .page-dot { background-color: rgba(243, 229, 194, 0.35); }
+        body.theme-stardew .page-dot.active { background-color: #ffd966; }
+        body.theme-stardew .card-volume { border-color: #a05a1f; }
+        body.theme-stardew .card-volume .card-header { color: #a05a1f; }
+        body.theme-stardew .card-image {
+            background-color: #e8dbb7;
+            border-color: #8c5826;
+        }
         body.theme-stardew .spotify-btn, body.theme-stardew .vol-btn {
             background-color: #d8c49d;
             border-color: #8c5826;
             color: #3e2410;
+        }
+        body.theme-stardew .spotify-btn:active, body.theme-stardew .vol-btn:active {
+            background-color: #8c5826;
+            color: #f7ebd2;
+        }
+        body.theme-stardew .omen-badge {
+            background: radial-gradient(circle, #442a17 25%, #201712 85%);
+            border-color: #ffd966;
+            box-shadow: inset 0 0 0 3px #201712, inset 0 0 0 4px #8c5826, 0 0 14px rgba(255, 217, 102, 0.55);
         }
 
         /* --- СТИЛИ ДЛЯ ТЕМЫ TWILIGHT (MODERN DARK) --- */
@@ -577,11 +757,20 @@
         body.theme-twilight #sleep-screen {
             background: radial-gradient(circle, #231f33 0%, #0e0d14 100%);
         }
-        body.theme-twilight .crown-core { color: #9b72f3; }
+        body.theme-twilight .crown-core { color: #b794f4; font-size: 42px; }
         body.theme-twilight .ritual-ring {
-            border-color: #9b72f3;
-            box-shadow: 0 0 18px rgba(155, 114, 243, 0.35);
+            border: 2px solid rgba(155, 114, 243, 0.25);
+            border-top: 2px solid #9b72f3;
+            border-right: 2px solid #5299f0;
+            box-shadow: 0 0 22px rgba(155, 114, 243, 0.35);
         }
+        body.theme-twilight .ritual-ring::before {
+            border-color: rgba(82, 153, 240, 0.38);
+        }
+        body.theme-twilight .sleep-title { color: #b794f4; }
+        body.theme-twilight .sleep-sub { color: #a5a1b8; }
+        body.theme-twilight .sleep-clock { color: #e6e4f0; }
+        body.theme-twilight .sleep-date { color: #9b72f3; }
         body.theme-twilight #dashboard {
             background-color: #15131c;
             background-image: 
@@ -590,36 +779,696 @@
         }
         body.theme-twilight .cult-card {
             background-color: #23202e;
-            border: 2px solid #3b354d;
-            border-radius: 6px;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+            border: 1.5px solid #3b354d;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
         }
         body.theme-twilight .cult-card::before, body.theme-twilight .cult-card::after {
             display: none;
         }
         body.theme-twilight .card-header {
             color: #a5a1b8;
+            letter-spacing: 0.8px;
+            font-weight: 700;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         body.theme-twilight .card-value {
             color: #e6e4f0;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
+        body.theme-twilight .bar-track {
+            background-color: #171520;
+            border: 1px solid #353047;
+            border-radius: 4px;
+        }
+        body.theme-twilight .card-clock { border-color: #3b354d; }
+        body.theme-twilight .card-clock .card-header { color: #a5a1b8; }
         body.theme-twilight .card-cpu { border-color: #f45b84; }
         body.theme-twilight .card-cpu .card-header { color: #f45b84; }
         body.theme-twilight .card-ram { border-color: #9b72f3; }
         body.theme-twilight .card-ram .card-header { color: #9b72f3; }
         body.theme-twilight .card-disk { border-color: #5299f0; }
         body.theme-twilight .card-disk .card-header { color: #5299f0; }
+        body.theme-twilight .card-uptime { border-color: #2dd4bf; }
+        body.theme-twilight .card-uptime .card-header { color: #2dd4bf; }
+        body.theme-twilight .card-battery { border-color: #2dd4bf; }
+        body.theme-twilight .card-battery .card-header { color: #2dd4bf; }
+        body.theme-twilight .fill-battery { background: #2dd4bf; }
+        body.theme-twilight .card-battery.bat-charging { border-color: #9b72f3; }
+        body.theme-twilight .card-battery.bat-charging .card-header { color: #9b72f3; }
+        body.theme-twilight .card-battery.bat-charging .fill-battery { background: #9b72f3; }
+        body.theme-twilight .card-battery.bat-low { border-color: #f45b84; }
+        body.theme-twilight .card-battery.bat-low .card-header { color: #f45b84; }
+        body.theme-twilight .card-battery.bat-low .fill-battery { background: #f45b84; }
+        body.theme-twilight .card-battery.bat-ac { border-color: #5299f0; }
+        body.theme-twilight .card-battery.bat-ac .card-header { color: #5299f0; }
+        body.theme-twilight .card-battery.bat-ac .fill-battery { background: #5299f0; }
         body.theme-twilight .fill-cpu { background: #f45b84; }
         body.theme-twilight .fill-ram { background: #9b72f3; }
         body.theme-twilight .fill-disk { background: #5299f0; }
+        body.theme-twilight .card-temp { border-color: #f45b84; }
+        body.theme-twilight .card-temp .card-header { color: #f45b84; }
+        body.theme-twilight .fill-temp { background: #f45b84; }
+        body.theme-twilight #page-switcher { background-color: rgba(25, 23, 34, 0.78); border-color: rgba(155, 114, 243, 0.45); }
+        body.theme-twilight .page-dot { background-color: rgba(165, 161, 184, 0.35); }
+        body.theme-twilight .page-dot.active { background-color: #9b72f3; }
+        body.theme-twilight .card-spotify {
+            background-color: #23202e;
+            border-color: #9b72f3;
+        }
+        body.theme-twilight .card-spotify .card-header { color: #9b72f3; }
+        body.theme-twilight .spotify-track { color: #e6e4f0; }
+        body.theme-twilight .card-volume {
+            background-color: #23202e;
+            border-color: #5299f0;
+        }
+        body.theme-twilight .card-volume .card-header { color: #5299f0; }
+        body.theme-twilight .card-image {
+            background-color: #23202e;
+            border-color: #3b354d;
+        }
+        body.theme-twilight .mini-btn {
+            background-color: #1b1826;
+            border: 1px solid #3b354d;
+            color: #e6e4f0;
+            border-radius: 6px;
+        }
+        body.theme-twilight .spotify-btn { border-color: #4c3e75; }
+        body.theme-twilight .spotify-btn:active { background-color: #9b72f3; color: #ffffff; }
+        body.theme-twilight .vol-btn { border-color: #314b73; }
+        body.theme-twilight .vol-btn:active { background-color: #5299f0; color: #ffffff; }
         body.theme-twilight .card-launcher {
             background-color: #2a2538;
             border-color: #f45b84;
         }
+        body.theme-twilight .card-launcher .card-header { color: #f45b84; }
         body.theme-twilight .card-launcher:active {
             background-color: #3d3254;
+        }
+        body.theme-twilight .omen-badge {
+            background: radial-gradient(circle, #2e2842 25%, #15131c 85%);
+            border-color: #9b72f3;
+            box-shadow: inset 0 0 0 3px #15131c, inset 0 0 0 4px #3b354d, 0 0 14px rgba(155, 114, 243, 0.7);
+        }
+
+        /* --- СТИЛИ ДЛЯ ТЕМЫ CRIMSON DARK (МАТОВЫЙ ГРАФИТ И ПЛАМЯ) --- */
+        body.theme-crimson {
+            background-color: #1d1d1f;
+            color: #f5f5f5;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        body.theme-crimson #setup {
+            background: radial-gradient(circle at 80% 85%, rgba(239, 68, 44, 0.16) 0%, #1d1d1f 65%);
+        }
+        body.theme-crimson #setup h2 {
+            color: #ef442c;
+            text-shadow: none;
+        }
+        body.theme-crimson #detected-host {
+            color: #f5f5f5;
+            background: #252528;
+            border-color: #38383d;
+        }
+        body.theme-crimson #pin-code {
+            background: #252528;
+            color: #f5f5f5;
+            border-color: #ef442c;
+            border-radius: 8px;
+        }
+        body.theme-crimson button.main-btn {
+            background: #ef442c;
+            border: 1px solid #ef442c;
+            border-radius: 8px;
+            color: #ffffff;
+        }
+        body.theme-crimson .secondary-btn {
+            background: #252528 !important;
+            border-color: #38383d !important;
+            color: #f5f5f5 !important;
+        }
+        body.theme-crimson #sleep-screen {
+            background: radial-gradient(circle at 50% 60%, rgba(239, 68, 44, 0.12) 0%, #18181a 70%);
+        }
+        body.theme-crimson .crown-core { color: #ef442c; font-size: 38px; }
+        body.theme-crimson .ritual-ring {
+            border: 2px solid #35353a;
+            border-top: 2px solid #ef442c;
+            box-shadow: 0 0 20px rgba(239, 68, 44, 0.22);
+        }
+        body.theme-crimson .ritual-ring::before {
+            border-color: rgba(239, 68, 44, 0.32);
+        }
+        body.theme-crimson .sleep-title { color: #f5f5f5; }
+        body.theme-crimson .sleep-sub { color: #9a9aa0; }
+        body.theme-crimson .sleep-clock { color: #ffffff; }
+        body.theme-crimson .sleep-date { color: #ef442c; }
+        body.theme-crimson #dashboard {
+            background-color: #18181a;
+            background-image: radial-gradient(circle at 88% 88%, rgba(239, 68, 44, 0.14) 0%, transparent 55%);
+            border: 1px solid #35353a;
+            box-shadow: 0 0 28px rgba(239, 68, 44, 0.12);
+        }
+        body.theme-crimson .cult-card {
+            background-color: #252528;
+            border-radius: 10px;
+            border: 1px solid #38383d;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+        }
+        body.theme-crimson .cult-card::before, body.theme-crimson .cult-card::after {
+            display: none;
+        }
+        body.theme-crimson .card-header {
+            color: #ef442c;
+            letter-spacing: 0.9px;
+            font-weight: 700;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        body.theme-crimson .card-value {
+            color: #f5f5f5;
+            text-shadow: none;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        body.theme-crimson .bar-track {
+            background-color: #18181a;
+            border: 1px solid #38383d;
+            border-radius: 4px;
+        }
+        body.theme-crimson .card-clock,
+        body.theme-crimson .card-uptime,
+        body.theme-crimson .card-cpu,
+        body.theme-crimson .card-ram,
+        body.theme-crimson .card-disk,
+        body.theme-crimson .card-battery,
+        body.theme-crimson .card-temp,
+        body.theme-crimson .card-spotify,
+        body.theme-crimson .card-volume {
+            background-color: #252528;
+            border-color: #38383d;
+        }
+        body.theme-crimson .card-clock .card-header,
+        body.theme-crimson .card-uptime .card-header {
+            color: #9a9aa0;
+        }
+        body.theme-crimson .card-cpu .card-header,
+        body.theme-crimson .card-ram .card-header,
+        body.theme-crimson .card-disk .card-header,
+        body.theme-crimson .card-battery .card-header,
+        body.theme-crimson .card-temp .card-header,
+        body.theme-crimson .card-spotify .card-header,
+        body.theme-crimson .card-volume .card-header {
+            color: #ef442c;
+        }
+        body.theme-crimson .fill-cpu { background: #ef442c; }
+        body.theme-crimson .fill-ram { background: #f06449; }
+        body.theme-crimson .fill-disk { background: #d93822; }
+        body.theme-crimson .fill-temp { background: #ef442c; }
+        body.theme-crimson #page-switcher { background-color: rgba(29, 29, 31, 0.78); border-color: rgba(239, 68, 44, 0.45); }
+        body.theme-crimson .page-dot { background-color: rgba(154, 154, 160, 0.35); }
+        body.theme-crimson .page-dot.active { background-color: #ef442c; }
+        body.theme-crimson .fill-battery { background: #f5f5f5; }
+        body.theme-crimson .card-battery.bat-charging .fill-battery { background: #ef442c; }
+        body.theme-crimson .card-battery.bat-low { border-color: #ef442c; }
+        body.theme-crimson .card-battery.bat-low .fill-battery { background: #ff2a2a; }
+        body.theme-crimson .card-battery.bat-ac .fill-battery { background: #6b6b73; }
+        body.theme-crimson .bat-sub { color: #9a9aa0; opacity: 1; }
+        body.theme-crimson .spotify-track { color: #f5f5f5; }
+        body.theme-crimson .card-image {
+            background-color: #202023;
+            border-color: #38383d;
+        }
+        body.theme-crimson .mini-btn,
+        body.theme-crimson .spotify-btn,
+        body.theme-crimson .vol-btn {
+            background-color: #1c1c1f;
+            border: 1px solid #3a3a40;
+            color: #f5f5f5;
+            border-radius: 6px;
+        }
+        body.theme-crimson .mini-btn:active,
+        body.theme-crimson .spotify-btn:active,
+        body.theme-crimson .vol-btn:active {
+            background-color: #ef442c;
+            border-color: #ef442c;
+            color: #ffffff;
+        }
+        body.theme-crimson .card-launcher {
+            background-color: #321d1a;
+            border-color: #ef442c;
+        }
+        body.theme-crimson .card-launcher .card-header {
+            color: #ef442c;
+        }
+        body.theme-crimson .card-launcher:active {
+            background-color: #ef442c;
+        }
+        body.theme-crimson .omen-badge {
+            background: radial-gradient(circle, #321d1a 25%, #18181a 85%);
+            border-color: #ef442c;
+            box-shadow: inset 0 0 0 3px #18181a, inset 0 0 0 4px #38383d, 0 0 14px rgba(239, 68, 44, 0.75);
+        }
+
+        /* --- СТИЛИ ДЛЯ ТЕМЫ MINECRAFT (ПИКСЕЛЬНЫЕ БЛОКИ) --- */
+        body.theme-minecraft {
+            background-color: #1b1b1b;
+            color: #ffffff;
+            font-family: "Minecraft", "Courier New", "DejaVu Sans Mono", monospace;
+        }
+        body.theme-minecraft #setup {
+            background-color: #1b1b1b;
+        }
+        body.theme-minecraft #setup h2 {
+            color: #80ff20;
+            text-shadow: 3px 3px 0 #000000;
+        }
+        body.theme-minecraft #detected-host {
+            background-color: #2b2b2b;
+            border: 2px solid #555555;
+            border-radius: 0px;
+            color: #55ffff;
+            text-shadow: 2px 2px 0 #000000;
+        }
+        body.theme-minecraft #pin-code {
+            background-color: #181818;
+            border: 2px solid #757575;
+            border-radius: 0px;
+            color: #ffffff;
+            font-family: "Minecraft", "Courier New", monospace;
+        }
+        body.theme-minecraft button.main-btn {
+            background-color: #3c8527;
+            border: 2px solid #1e1e1e;
+            border-radius: 0px;
+            color: #ffffff;
+            box-shadow: inset 2px 2px 0 #6cc349, inset -2px -2px 0 #2a641c;
+            text-shadow: 2px 2px 0 #1e1e1e;
+            font-family: "Minecraft", "Courier New", monospace;
+        }
+        body.theme-minecraft .secondary-btn {
+            background-color: #4a4a4a !important;
+            border: 2px solid #1e1e1e !important;
+            border-radius: 0px !important;
+            color: #ffffff !important;
+            box-shadow: inset 2px 2px 0 #757575, inset -2px -2px 0 #2b2b2b;
+        }
+        body.theme-minecraft #sleep-screen {
+            background-color: #161616;
+            background-image:
+                linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px),
+                linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        body.theme-minecraft .crown-core {
+            color: #4dd0e1;
+            text-shadow: 3px 3px 0 #000000;
+            font-size: 38px;
+        }
+        body.theme-minecraft .ritual-ring {
+            width: 88px !important;
+            height: 88px !important;
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            background-color: #2c2c2c;
+            border: 3px solid #141414;
+            border-radius: 0px;
+            box-shadow: inset 3px 3px 0 #6e6e6e, inset -3px -3px 0 #1e1e1e, 0 4px 0 #0a0a0a;
+            -webkit-animation: none;
+            animation: none;
+        }
+        body.theme-minecraft .ritual-ring::before {
+            top: 6px; left: 6px; right: 6px; bottom: 6px;
+            border: 2px solid #558b2f;
+            border-radius: 0px;
+            opacity: 0.9;
+        }
+        body.theme-minecraft .sleep-title { color: #7cb342; text-shadow: 2px 2px 0 #000000; letter-spacing: 2px; }
+        body.theme-minecraft .sleep-sub { color: #b0b0b0; text-shadow: 1px 1px 0 #000000; }
+        body.theme-minecraft .sleep-clock { color: #f2f2f2; text-shadow: 3px 3px 0 #000000; }
+        body.theme-minecraft .sleep-date { color: #4dd0e1; text-shadow: 2px 2px 0 #000000; }
+        body.theme-minecraft #dashboard {
+            background-color: #1b1b1b;
+            background-image:
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 24px 24px;
+            border: 2px solid #000000;
+        }
+        body.theme-minecraft .cult-card {
+            background-color: #313131;
+            border: 2px solid #000000;
+            border-radius: 0px;
+            box-shadow:
+                inset 2px 2px 0 #555555,
+                inset -2px -2px 0 #1c1c1c,
+                0 3px 0 #0f0f0f;
+        }
+        body.theme-minecraft .cult-card::before, body.theme-minecraft .cult-card::after {
+            display: none;
+        }
+        body.theme-minecraft .card-header {
+            font-weight: 900;
+            letter-spacing: 1px;
+            text-shadow: 2px 2px 0 #141414;
+            font-family: "Minecraft", "Courier New", "DejaVu Sans Mono", monospace;
+        }
+        body.theme-minecraft .card-value {
+            color: #ffffff;
+            font-weight: 900;
+            text-shadow: 2px 2px 0 #141414;
+            font-family: "Minecraft", "Courier New", "DejaVu Sans Mono", monospace;
+        }
+        body.theme-minecraft .bar-track {
+            background-color: #141414;
+            border: 2px solid #000000;
+            border-radius: 0px;
+            box-shadow: inset 1px 1px 0 #2a2a2a;
+        }
+        body.theme-minecraft .card-clock .card-header { color: #ffffff; }
+        body.theme-minecraft .card-cpu .card-header { color: #ff5555; }
+        body.theme-minecraft .fill-cpu { background: #ff5555; }
+        body.theme-minecraft .card-ram .card-header { color: #ffaa00; }
+        body.theme-minecraft .fill-ram { background: #ffaa00; }
+        body.theme-minecraft .card-disk .card-header { color: #55ffff; }
+        body.theme-minecraft .fill-disk { background: #55ffff; }
+        body.theme-minecraft .card-uptime .card-header { color: #55ff55; }
+        body.theme-minecraft .card-battery .card-header { color: #80ff20; }
+        body.theme-minecraft .fill-battery { background: #80ff20; }
+        body.theme-minecraft .card-battery.bat-charging .fill-battery { background: #ffff55; }
+        body.theme-minecraft .card-battery.bat-low .card-header { color: #ff5555; }
+        body.theme-minecraft .card-battery.bat-low .fill-battery { background: #ff5555; }
+        body.theme-minecraft .card-temp .card-header { color: #ff7700; }
+        body.theme-minecraft .fill-temp { background: #ff7700; }
+        body.theme-minecraft .card-spotify {
+            background-color: #313131;
+            border-color: #000000;
+        }
+        body.theme-minecraft .card-spotify .card-header { color: #55ff55; }
+        body.theme-minecraft .spotify-track { color: #ffffff; text-shadow: 2px 2px 0 #141414; }
+        body.theme-minecraft .card-volume {
+            background-color: #313131;
+            border-color: #000000;
+        }
+        body.theme-minecraft .card-volume .card-header { color: #5599ff; }
+        body.theme-minecraft .card-image {
+            background-color: #262626;
+            border-color: #000000;
+        }
+        body.theme-minecraft .mini-btn,
+        body.theme-minecraft .spotify-btn,
+        body.theme-minecraft .vol-btn {
+            background-color: #545454;
+            border: 2px solid #000000;
+            border-radius: 0px;
+            color: #ffffff;
+            box-shadow: inset 2px 2px 0 #7a7a7a, inset -2px -2px 0 #333333;
+            text-shadow: 2px 2px 0 #141414;
+        }
+        body.theme-minecraft .mini-btn:active,
+        body.theme-minecraft .spotify-btn:active,
+        body.theme-minecraft .vol-btn:active {
+            background-color: #3c8527;
+            box-shadow: inset 2px 2px 0 #6cc349, inset -2px -2px 0 #2a641c;
+            color: #ffffff;
+        }
+        body.theme-minecraft .card-launcher {
+            background-color: #3c8527;
+            border: 2px solid #000000;
+            box-shadow: inset 2px 2px 0 #6cc349, inset -2px -2px 0 #2a641c, 0 3px 0 #0f0f0f;
+        }
+        body.theme-minecraft .card-launcher .card-header { color: #ffff55; }
+        body.theme-minecraft .card-launcher:active { background-color: #2a641c; }
+        body.theme-minecraft .omen-badge {
+            border-radius: 0px;
+            background: #2b2b2b;
+            border: 2px solid #ffff55;
+            box-shadow: inset 2px 2px 0 #555555, inset -2px -2px 0 #141414, 0 0 12px rgba(255, 255, 85, 0.55);
+        }
+        body.theme-minecraft #page-switcher {
+            background-color: rgba(27, 27, 27, 0.9);
+            border: 2px solid #555555;
+            border-radius: 0px;
+        }
+        body.theme-minecraft .page-dot { border-radius: 0px; background-color: #555555; }
+        body.theme-minecraft .page-dot.active { background-color: #80ff20; }
+
+        /* --- СТИЛИ ДЛЯ ТЕМЫ ECLIPSE (ТЁМНЫЙ ЯНТАРЬ И НЕОН) --- */
+        body.theme-eclipse {
+            background-color: #0d0e13;
+            color: #f3f4f6;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+        }
+        body.theme-eclipse #setup {
+            background: radial-gradient(circle at 25% 20%, rgba(139, 92, 246, 0.14) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 85%, rgba(234, 123, 53, 0.14) 0%, #0d0e13 65%);
+        }
+        body.theme-eclipse #setup h2 {
+            color: #f59e0b;
+            text-shadow: none;
+        }
+        body.theme-eclipse #detected-host {
+            background-color: #151720;
+            border: 1px solid #262938;
+            border-radius: 8px;
+            color: #9ca3af;
+        }
+        body.theme-eclipse #pin-code {
+            background-color: #151720;
+            border: 1px solid #ea7b35;
+            border-radius: 8px;
+            color: #f3f4f6;
+        }
+        body.theme-eclipse button.main-btn {
+            background-color: #ea7b35;
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            color: #ffffff;
+        }
+        body.theme-eclipse .secondary-btn {
+            background-color: #151720 !important;
+            border: 1px solid #262938 !important;
+            border-radius: 8px !important;
+            color: #d1d5db !important;
+        }
+        body.theme-eclipse #sleep-screen {
+            background: radial-gradient(circle at 50% 50%, rgba(234, 123, 53, 0.12) 0%, #0b0c11 70%);
+        }
+        body.theme-eclipse .crown-core { color: #f59e0b; font-size: 44px; }
+        body.theme-eclipse .ritual-ring {
+            border: 2px solid #262938;
+            border-top: 2px solid #f59e0b;
+            border-bottom: 2px solid #ea7b35;
+            box-shadow: 0 0 22px rgba(245, 158, 11, 0.28);
+        }
+        body.theme-eclipse .ritual-ring::before {
+            border-color: rgba(234, 123, 53, 0.35);
+        }
+        body.theme-eclipse .sleep-title { color: #fb923c; }
+        body.theme-eclipse .sleep-sub { color: #9ca3af; }
+        body.theme-eclipse .sleep-clock { color: #f3f4f6; }
+        body.theme-eclipse .sleep-date { color: #f59e0b; }
+        body.theme-eclipse #dashboard {
+            background-color: #0d0e13;
+            background-image:
+                radial-gradient(circle at 15% 15%, rgba(96, 165, 250, 0.08) 0%, transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(234, 123, 53, 0.10) 0%, transparent 50%);
+            border: 1px solid #1f2230;
+        }
+        body.theme-eclipse .cult-card {
+            background-color: #151720;
+            border: 1px solid #252838;
+            border-radius: 12px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+        }
+        body.theme-eclipse .cult-card::before, body.theme-eclipse .cult-card::after {
+            display: none;
+        }
+        body.theme-eclipse .card-header {
+            letter-spacing: 0.9px;
+            font-weight: 700;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+        }
+        body.theme-eclipse .card-value {
+            color: #f3f4f6;
+            text-shadow: none;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+        }
+        body.theme-eclipse .bar-track {
+            background-color: #0d0e13;
+            border: 1px solid #252838;
+            border-radius: 5px;
+        }
+        body.theme-eclipse .card-clock,
+        body.theme-eclipse .card-uptime,
+        body.theme-eclipse .card-cpu,
+        body.theme-eclipse .card-ram,
+        body.theme-eclipse .card-disk,
+        body.theme-eclipse .card-battery,
+        body.theme-eclipse .card-temp,
+        body.theme-eclipse .card-network,
+        body.theme-eclipse .card-spotify,
+        body.theme-eclipse .card-volume {
+            background-color: #151720;
+            border-color: #252838;
+        }
+        body.theme-eclipse .card-clock .card-header { color: #9ca3af; }
+        body.theme-eclipse .card-cpu .card-header { color: #ea7b35; }
+        body.theme-eclipse .fill-cpu { background: #ea7b35; }
+        body.theme-eclipse .card-ram .card-header { color: #8b5cf6; }
+        body.theme-eclipse .fill-ram { background: #8b5cf6; }
+        body.theme-eclipse .card-disk .card-header { color: #60a5fa; }
+        body.theme-eclipse .fill-disk { background: #60a5fa; }
+        body.theme-eclipse .card-uptime .card-header { color: #34d399; }
+        body.theme-eclipse .card-battery .card-header { color: #34d399; }
+        body.theme-eclipse .fill-battery { background: #34d399; }
+        body.theme-eclipse .card-battery.bat-charging .card-header { color: #f59e0b; }
+        body.theme-eclipse .card-battery.bat-charging .fill-battery { background: #f59e0b; }
+        body.theme-eclipse .card-battery.bat-low { border-color: #ef4444; }
+        body.theme-eclipse .card-battery.bat-low .card-header { color: #ef4444; }
+        body.theme-eclipse .card-battery.bat-low .fill-battery { background: #ef4444; }
+        body.theme-eclipse .card-temp .card-header { color: #f59e0b; }
+        body.theme-eclipse .fill-temp { background: #f59e0b; }
+        body.theme-eclipse .card-spotify .card-header { color: #8b5cf6; }
+        body.theme-eclipse .spotify-track { color: #f3f4f6; }
+        body.theme-eclipse .card-volume .card-header { color: #60a5fa; }
+        body.theme-eclipse .card-image {
+            background-color: #11131a;
+            border-color: #252838;
+            border-radius: 12px;
+        }
+        body.theme-eclipse .mini-btn,
+        body.theme-eclipse .spotify-btn,
+        body.theme-eclipse .vol-btn {
+            background-color: #1c1f2b;
+            border: 1px solid #2b3042;
+            border-radius: 7px;
+            color: #e5e7eb;
+        }
+        body.theme-eclipse .mini-btn:active,
+        body.theme-eclipse .spotify-btn:active,
+        body.theme-eclipse .vol-btn:active {
+            background-color: #ea7b35;
+            border-color: #f59e0b;
+            color: #ffffff;
+        }
+        body.theme-eclipse .card-launcher {
+            background-color: #1e1612;
+            border: 1px solid #ea7b35;
+            box-shadow: 0 0 14px rgba(234, 123, 53, 0.22);
+        }
+        body.theme-eclipse .card-launcher .card-header { color: #fb923c; }
+        body.theme-eclipse .card-launcher:active { background-color: #ea7b35; }
+        body.theme-eclipse .omen-badge {
+            background: radial-gradient(circle, #241913 25%, #0d0e13 85%);
+            border-color: #f59e0b;
+            box-shadow: inset 0 0 0 3px #0d0e13, inset 0 0 0 4px #252838, 0 0 16px rgba(245, 158, 11, 0.65);
+        }
+        body.theme-eclipse #page-switcher {
+            background-color: rgba(21, 23, 32, 0.85);
+            border: 1px solid rgba(234, 123, 53, 0.45);
+        }
+        body.theme-eclipse .page-dot { background-color: rgba(156, 163, 175, 0.35); }
+        body.theme-eclipse .page-dot.active { background-color: #f59e0b; }
+
+        /* --- ВЫБОР ШРИФТА ДЛЯ ВСЕХ ВИДЖЕТОВ --- */
+        #dashboard.font-sans .cult-card,
+        #dashboard.font-sans .card-header,
+        #dashboard.font-sans .card-value,
+        #dashboard.font-sans .spotify-track,
+        #dashboard.font-sans .bat-sub,
+        #sleep-clock.font-sans {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif !important;
+        }
+        #dashboard.font-serif .cult-card,
+        #dashboard.font-serif .card-header,
+        #dashboard.font-serif .card-value,
+        #dashboard.font-serif .spotify-track,
+        #dashboard.font-serif .bat-sub,
+        #sleep-clock.font-serif {
+            font-family: Georgia, "Times New Roman", "DejaVu Serif", serif !important;
+        }
+        #dashboard.font-mono .cult-card,
+        #dashboard.font-mono .card-header,
+        #dashboard.font-mono .card-value,
+        #dashboard.font-mono .spotify-track,
+        #dashboard.font-mono .bat-sub,
+        #sleep-clock.font-mono {
+            font-family: "JetBrains Mono", "Hack", "Consolas", "DejaVu Sans Mono", "Courier New", monospace !important;
+            letter-spacing: 0.6px;
+        }
+        #dashboard.font-display .cult-card,
+        #dashboard.font-display .card-header,
+        #dashboard.font-display .card-value,
+        #dashboard.font-display .spotify-track,
+        #dashboard.font-display .bat-sub,
+        #sleep-clock.font-display {
+            font-family: "Impact", "Haettenschweiler", "Arial Narrow", "Roboto Condensed", "DejaVu Sans Condensed", sans-serif !important;
+            font-weight: 900 !important;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+        }
+        #dashboard.font-iphone_bold .cult-card,
+        #dashboard.font-iphone_bold .card-header,
+        #dashboard.font-iphone_bold .card-value,
+        #dashboard.font-iphone_bold .spotify-track,
+        #dashboard.font-iphone_bold .bat-sub,
+        #sleep-clock.font-iphone_bold {
+            font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif !important;
+            font-weight: 900 !important;
+            letter-spacing: -0.6px;
+        }
+        #dashboard.font-ultra_bold .cult-card,
+        #dashboard.font-ultra_bold .card-header,
+        #dashboard.font-ultra_bold .card-value,
+        #dashboard.font-ultra_bold .spotify-track,
+        #dashboard.font-ultra_bold .bat-sub,
+        #sleep-clock.font-ultra_bold {
+            font-family: "Arial Black", "Gadget", "Noto Sans Black", "Roboto Black", sans-serif !important;
+            font-weight: 900 !important;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        #dashboard.font-smooth .cult-card,
+        #dashboard.font-smooth .card-header,
+        #dashboard.font-smooth .card-value,
+        #dashboard.font-smooth .spotify-track,
+        #dashboard.font-smooth .bat-sub,
+        #sleep-clock.font-smooth {
+            font-family: "Verdana", "Geneva", "DejaVu Sans", sans-serif !important;
+            font-weight: 500 !important;
+            letter-spacing: 1.1px;
+        }
+        #dashboard.font-thin .cult-card,
+        #dashboard.font-thin .card-header,
+        #dashboard.font-thin .card-value,
+        #dashboard.font-thin .spotify-track,
+        #dashboard.font-thin .bat-sub,
+        #sleep-clock.font-thin {
+            font-family: "Segoe UI Light", "Helvetica Neue", "Roboto Thin", "Noto Sans Light", sans-serif !important;
+            font-weight: 200 !important;
+            letter-spacing: 2.6px;
+        }
+        #dashboard.font-elegant .cult-card,
+        #dashboard.font-elegant .card-header,
+        #dashboard.font-elegant .card-value,
+        #dashboard.font-elegant .spotify-track,
+        #dashboard.font-elegant .bat-sub,
+        #sleep-clock.font-elegant {
+            font-family: "Palatino Linotype", "Book Antiqua", Georgia, "DejaVu Serif", serif !important;
+            font-style: italic !important;
+            font-weight: 600 !important;
+            letter-spacing: 0.9px;
+        }
+        #dashboard.font-minecraft .cult-card,
+        #dashboard.font-minecraft .card-header,
+        #dashboard.font-minecraft .card-value,
+        #dashboard.font-minecraft .spotify-track,
+        #dashboard.font-minecraft .bat-sub,
+        #sleep-clock.font-minecraft {
+            font-family: "Minecraft", "Press Start 2P", "Courier New", "DejaVu Sans Mono", monospace !important;
+            font-weight: 900 !important;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            text-shadow: 2px 2px 0 #000000 !important;
         }
     </style>
 </head>
@@ -640,17 +1489,20 @@
 
 <!-- Экран ожидания при выключении ПК -->
 <div id="sleep-screen">
-    <div style="position: relative; width: 150px; height: 150px; margin: 0 auto 15px auto;">
-        <div class="ritual-ring"></div>
-        <div class="crown-core">♛</div>
+    <div style="position: relative; width: 120px; height: 120px; margin: 0 auto 12px auto;">
+        <div class="ritual-ring" style="width: 120px; height: 120px;"></div>
+        <div class="crown-core" id="sleep-icon">♛</div>
     </div>
-    <div class="sleep-title">Алтарь дремлет</div>
-    <div class="sleep-sub">Ожидание пробуждения главного ПК...</div>
+    <div class="sleep-title" id="sleep-title">Алтарь дремлет</div>
+    <div class="sleep-sub" id="sleep-sub">Ожидание пробуждения главного ПК...</div>
     <div class="sleep-clock" id="sleep-clock">--:--:--</div>
+    <div class="sleep-date" id="sleep-date">--.--.----</div>
 </div>
 
 <div id="dashboard-wrapper">
     <div id="dashboard"></div>
+    <div id="page-switcher"></div>
+    <div id="dimmer-overlay"></div>
 </div>
 
 <script>
@@ -666,13 +1518,156 @@
     var notifyBadgeSide = 90;
 
     var currentTheme = "cult";
+    var currentLang = "ru";
+    var currentFont = "auto";
     var currentThemeTitles = null;
     var currentTranslations = null;
+    var lastBatData = null;
+
+    var currentDimmer = 100;
+    var oledShiftEnabled = false;
+    var oledBlackEnabled = false;
+    var oledShiftTimer = null;
+    var oledShiftIdx = 0;
+    var OLED_OFFSETS = [
+        [0, 0], [2, 0], [2, 2], [0, 2],
+        [-2, 2], [-2, 0], [-2, -2], [0, -2]
+    ];
+
+    function updateBodyClasses() {
+        document.body.className = 'theme-' + currentTheme + (oledBlackEnabled ? ' oled-black' : '');
+    }
+
+    function applyOledShiftState() {
+        var dash = document.getElementById('dashboard');
+        if (oledShiftTimer) {
+            clearInterval(oledShiftTimer);
+            oledShiftTimer = null;
+        }
+        if (!oledShiftEnabled) {
+            if (dash) {
+                dash.style.marginLeft = '0px';
+                dash.style.marginTop = '0px';
+            }
+            return;
+        }
+        oledShiftTimer = setInterval(function() {
+            oledShiftIdx = (oledShiftIdx + 1) % OLED_OFFSETS.length;
+            var off = OLED_OFFSETS[oledShiftIdx];
+            var d = document.getElementById('dashboard');
+            if (d) {
+                d.style.marginLeft = off[0] + 'px';
+                d.style.marginTop = off[1] + 'px';
+            }
+        }, 60000);
+    }
+
+    function applyDisplayOpts(dimmer, oledShift, oledBlack) {
+        if (typeof dimmer === "number" && !isNaN(dimmer)) {
+            currentDimmer = Math.max(15, Math.min(100, Math.round(dimmer)));
+            var ov = document.getElementById('dimmer-overlay');
+            if (ov) {
+                var alpha = (100 - currentDimmer) / 100.0;
+                if (alpha < 0) alpha = 0;
+                if (alpha > 0.85) alpha = 0.85;
+                ov.style.opacity = String(alpha);
+            }
+        }
+        if (typeof oledShift === "boolean") {
+            oledShiftEnabled = oledShift;
+            applyOledShiftState();
+        }
+        if (typeof oledBlack === "boolean") {
+            oledBlackEnabled = oledBlack;
+            updateBodyClasses();
+        }
+    }
+
+    function applyFont(fontName) {
+        if (!fontName) fontName = "auto";
+        currentFont = fontName;
+        var dash = document.getElementById('dashboard');
+        var sleepClk = document.getElementById('sleep-clock');
+        var sleepDt = document.getElementById('sleep-date');
+        var fontCls = (fontName && fontName !== 'auto') ? ('font-' + fontName) : '';
+        if (dash) dash.className = fontCls;
+        if (sleepClk) sleepClk.className = 'sleep-clock' + (fontCls ? (' ' + fontCls) : '');
+        if (sleepDt) sleepDt.className = 'sleep-date' + (fontCls ? (' ' + fontCls) : '');
+    }
+
+    function updateSleepAppearance(theme) {
+        var isEn = (currentLang === 'en');
+        var iconEl = document.getElementById('sleep-icon');
+        var titleEl = document.getElementById('sleep-title');
+        var subEl = document.getElementById('sleep-sub');
+        var cfg = {
+            cult: {
+                icon: '♛',
+                title: (currentTranslations && currentTranslations.sleep_title) ? currentTranslations.sleep_title : (isEn ? 'Altar is Asleep' : 'Алтарь дремлет'),
+                sub: (currentTranslations && currentTranslations.sleep_sub) ? currentTranslations.sleep_sub : (isEn ? 'Waiting for main PC to awaken...' : 'Ожидание пробуждения главного ПК...')
+            },
+            stardew: {
+                icon: '🌾',
+                title: isEn ? 'Valley is Asleep' : 'Долина спит',
+                sub: isEn ? 'Waiting for a new day on PC...' : 'Ожидание нового дня на ПК...'
+            },
+            twilight: {
+                icon: '☾',
+                title: isEn ? 'Standby Mode' : 'Режим ожидания',
+                sub: isEn ? 'Waiting for PC connection...' : 'Ожидание подключения ПК...'
+            },
+            crimson: {
+                icon: '◆',
+                title: isEn ? 'System Standby' : 'Система в ожидании',
+                sub: isEn ? 'Waiting for host...' : 'Ожидание сигнала ПК...'
+            },
+            minecraft: {
+                icon: '⛏',
+                title: isEn ? 'World Paused' : 'Мир на паузе',
+                sub: isEn ? 'Waiting for server...' : 'Ожидание подключения сервера...'
+            },
+            eclipse: {
+                icon: '◐',
+                title: isEn ? 'Eclipse • Standby' : 'Затмение • Ожидание',
+                sub: isEn ? 'Waiting for PC...' : 'Ожидание подключения ПК...'
+            }
+        };
+        var item = cfg[theme] || cfg.cult;
+        if (iconEl) iconEl.innerText = item.icon;
+        if (titleEl) titleEl.innerText = item.title;
+        if (subEl) subEl.innerText = item.sub;
+    }
+
+    function updateThemeButtonLabels(theme) {
+        var isMinimal = (theme === 'twilight' || theme === 'crimson' || theme === 'eclipse');
+        var labels = isMinimal ? {
+            prev: '◄◄',
+            play_pause: '►❚❚',
+            next: '►►',
+            vol_down: '−',
+            vol_mute: 'MUTE',
+            vol_up: '+'
+        } : {
+            prev: '⏮',
+            play_pause: '⏯',
+            next: '⏭',
+            vol_down: '🔉 -',
+            vol_mute: '🔇',
+            vol_up: '🔊 +'
+        };
+        var btns = document.querySelectorAll('.mini-btn[data-role]');
+        for (var i = 0; i < btns.length; i++) {
+            var role = btns[i].getAttribute('data-role');
+            if (labels[role]) {
+                btns[i].innerText = labels[role];
+            }
+        }
+    }
 
     function applyTheme(theme) {
         if (!theme) theme = 'cult';
         currentTheme = theme;
-        document.body.className = 'theme-' + theme;
+        updateBodyClasses();
 
         var root = document.documentElement;
         if (theme === 'stardew') {
@@ -687,12 +1682,36 @@
             root.style.setProperty('--card-text', '#e6e4f0');
             root.style.setProperty('--card-border', '#3b354d');
             root.style.setProperty('--card-header', '#9b72f3');
+        } else if (theme === 'crimson') {
+            root.style.setProperty('--body-bg', '#1d1d1f');
+            root.style.setProperty('--card-bg', '#252528');
+            root.style.setProperty('--card-text', '#f5f5f5');
+            root.style.setProperty('--card-border', '#38383d');
+            root.style.setProperty('--card-header', '#ef442c');
+        } else if (theme === 'minecraft') {
+            root.style.setProperty('--body-bg', '#1b1b1b');
+            root.style.setProperty('--card-bg', '#313131');
+            root.style.setProperty('--card-text', '#ffffff');
+            root.style.setProperty('--card-border', '#555555');
+            root.style.setProperty('--card-header', '#80ff20');
+        } else if (theme === 'eclipse') {
+            root.style.setProperty('--body-bg', '#0d0e13');
+            root.style.setProperty('--card-bg', '#151720');
+            root.style.setProperty('--card-text', '#f3f4f6');
+            root.style.setProperty('--card-border', '#252838');
+            root.style.setProperty('--card-header', '#f59e0b');
         } else {
             root.style.setProperty('--body-bg', '#0b090b');
             root.style.setProperty('--card-bg', '#1c171c');
             root.style.setProperty('--card-text', '#f2ebd9');
             root.style.setProperty('--card-border', '#8a1c1c');
             root.style.setProperty('--card-header', '#e6b800');
+        }
+        updateThemeButtonLabels(theme);
+        updateSleepAppearance(theme);
+        if (lastBatData) {
+            lastMetrics.batKey = "";
+            renderBattery(lastBatData);
         }
     }
 
@@ -701,6 +1720,7 @@
         var headers = document.querySelectorAll('.card-header[data-wtype]');
         for (var i = 0; i < headers.length; i++) {
             var el = headers[i];
+            if (el.getAttribute('data-custom-title') === '1') continue;
             var type = el.getAttribute('data-wtype');
             if (themeTitles[type]) {
                 el.innerText = themeTitles[type];
@@ -725,6 +1745,7 @@
             if (ss && trans.sleep_sub) ss.innerText = trans.sleep_sub;
             var hostEl = document.getElementById('detected-host');
             if (hostEl && trans.server_prefix) hostEl.innerText = trans.server_prefix + currentPcIp;
+            updateSleepAppearance(currentTheme);
         }
         if (themeTitles) {
             currentThemeTitles = themeTitles;
@@ -736,9 +1757,16 @@
         cpuVals: [], cpuBars: [],
         ramVals: [], ramBars: [],
         diskVals: [], diskBars: [],
-        uptimeVals: [], spotVals: []
+        uptimeVals: [], spotVals: [],
+        batCards: [], batVals: [], batSubs: [], batBars: [],
+        tempVals: [], tempBars: [],
+        netVals: []
     };
-    var lastMetrics = { cpu: -1, ram: -1, disk: -1, uptime: "", spotify: "" };
+    var lastMetrics = { cpu: -1, ram: -1, disk: -1, uptime: "", spotify: "", batKey: "", tempKey: "", netKey: "" };
+    var currentPage = 0;
+    var totalPages = 1;
+    var pageLayers = [];
+    var pageAnchors = {};
 
     var OMEN_ICONS = {
         telegram: '<svg viewBox="0 0 24 24" width="100%" height="100%">' +
@@ -803,17 +1831,20 @@
         });
 
         var sleepClockEl = document.getElementById('sleep-clock');
+        var sleepDateEl = document.getElementById('sleep-date');
         var lastSleepTime = "";
         function tickSleepClock() {
             if (document.getElementById('sleep-screen').style.display === 'block') {
                 var t = getFormattedTime();
                 if (t !== lastSleepTime) {
                     lastSleepTime = t;
-                    sleepClockEl.innerText = t;
+                    if (sleepClockEl) sleepClockEl.innerText = t;
+                    if (sleepDateEl) sleepDateEl.innerText = getFormattedFullDate();
                 }
             }
         }
-        sleepClockEl.innerText = getFormattedTime();
+        if (sleepClockEl) sleepClockEl.innerText = getFormattedTime();
+        if (sleepDateEl) sleepDateEl.innerText = getFormattedFullDate();
         setInterval(tickSleepClock, 1000);
     };
 
@@ -823,22 +1854,31 @@
 
     function fitCanvasToScreen() {
         var dash = document.getElementById('dashboard');
+        var wrapper = document.getElementById('dashboard-wrapper');
         dash.style.width = canvasW + 'px';
         dash.style.height = canvasH + 'px';
 
-        var vw = window.innerWidth;
-        var vh = window.innerHeight;
+        var vw = Math.max(window.innerWidth || 0, document.documentElement.clientWidth || 0, wrapper ? wrapper.clientWidth : 0);
+        var vh = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0, wrapper ? wrapper.clientHeight : 0);
         var scaleX = vw / canvasW;
         var scaleY = vh / canvasH;
-        var scale = Math.min(scaleX, scaleY);
+        var maxScale = Math.max(scaleX, scaleY);
+        var diffRatio = (maxScale > 0) ? (Math.abs(scaleX - scaleY) / maxScale) : 0;
 
-        var offsetX = Math.floor((vw - canvasW * scale) / 2);
-        var offsetY = Math.floor((vh - canvasH * scale) / 2);
-
-        dash.style.left = offsetX + 'px';
-        dash.style.top = offsetY + 'px';
-        dash.style.transform = 'scale(' + scale + ') translateZ(0)';
-        dash.style.webkitTransform = 'scale(' + scale + ') translateZ(0)';
+        if (diffRatio <= 0.18) {
+            dash.style.left = '0px';
+            dash.style.top = '0px';
+            dash.style.transform = 'scale(' + scaleX + ', ' + scaleY + ') translateZ(0)';
+            dash.style.webkitTransform = 'scale(' + scaleX + ', ' + scaleY + ') translateZ(0)';
+        } else {
+            var scale = Math.min(scaleX, scaleY);
+            var offsetX = Math.floor((vw - canvasW * scale) / 2);
+            var offsetY = Math.floor((vh - canvasH * scale) / 2);
+            dash.style.left = offsetX + 'px';
+            dash.style.top = offsetY + 'px';
+            dash.style.transform = 'scale(' + scale + ') translateZ(0)';
+            dash.style.webkitTransform = 'scale(' + scale + ') translateZ(0)';
+        }
     }
 
     function openFullscreen() {
@@ -875,6 +1915,15 @@
     function triggerNotificationOmen(appType) {
         var overlay = document.getElementById('notify-overlay');
         if (!overlay) return;
+
+        var anchor = pageAnchors[currentPage];
+        if (!anchor) return;
+
+        notifyBadgeSide = Math.min(anchor.w || 90, anchor.h || 90);
+        overlay.style.left = anchor.x + 'px';
+        overlay.style.top = anchor.y + 'px';
+        overlay.style.width = (anchor.w || 90) + 'px';
+        overlay.style.height = (anchor.h || 90) + 'px';
 
         var iconSvg = OMEN_ICONS[appType] || OMEN_ICONS.telegram;
         overlay.innerHTML = '<div class="omen-badge omen-' + appType + '" style="width:' + notifyBadgeSide + 'px; height:' + notifyBadgeSide + 'px;">' + iconSvg + '</div>';
@@ -931,8 +1980,11 @@
                         localStorage.setItem('cult_pc_pin', pin);
                     } catch (e) {}
 
+                    if (data.lang) currentLang = data.lang;
                     if (data.theme) applyTheme(data.theme);
+                    if (data.font) applyFont(data.font);
                     if (data.translations) applyTranslations(data.translations, data.theme_titles);
+                    applyDisplayOpts(data.dimmer, data.oled_shift, data.oled_black);
 
                     document.getElementById('setup').style.display = 'none';
                     document.getElementById('sleep-screen').style.display = 'none';
@@ -949,19 +2001,32 @@
                     statusDiv.innerText = failMsg;
                 }
                 else if (data.action === "set_theme") {
+                    if (data.lang) currentLang = data.lang;
                     if (data.theme) applyTheme(data.theme);
                     if (data.theme_titles) {
                         currentThemeTitles = data.theme_titles;
                         updateWidgetTitles(data.theme_titles);
                     }
                 }
+                else if (data.action === "set_font") {
+                    if (data.font) applyFont(data.font);
+                }
+                else if (data.action === "set_display_opts") {
+                    applyDisplayOpts(data.dimmer, data.oled_shift, data.oled_black);
+                }
                 else if (data.action === "set_language") {
+                    if (data.lang) currentLang = data.lang;
                     if (data.theme) applyTheme(data.theme);
+                    if (data.font) applyFont(data.font);
                     if (data.translations) applyTranslations(data.translations, data.theme_titles);
+                    applyDisplayOpts(data.dimmer, data.oled_shift, data.oled_black);
                 }
                 else if (data.action === "update_layout") {
+                    if (data.lang) currentLang = data.lang;
                     if (data.theme) applyTheme(data.theme);
+                    if (data.font) applyFont(data.font);
                     if (data.theme_titles) currentThemeTitles = data.theme_titles;
+                    applyDisplayOpts(data.dimmer, data.oled_shift, data.oled_black);
                     if (data.screen_w) canvasW = data.screen_w;
                     if (data.screen_h) canvasH = data.screen_h;
                     fitCanvasToScreen();
@@ -1003,25 +2068,45 @@
         var h = w.h || 85;
         var header = card.querySelector('.card-header');
         var val = card.querySelector('.card-value');
+        var batSub = card.querySelector('.bat-sub');
         var bar = card.querySelector('.bar-track');
         var track = card.querySelector('.spotify-track');
         var btns = card.querySelectorAll('.mini-btn');
 
         if (header) {
-            var titlePx = Math.max(9, Math.min(18, Math.round(h * 0.12)));
+            var titlePx = Math.max(9, Math.min(160, Math.round(h * 0.12)));
             header.style.fontSize = titlePx + 'px';
         }
         if (val) {
-            var factor = (w.type === "launcher") ? 0.25 : 0.30;
-            var valPx = Math.max(15, Math.min(48, Math.round(h * factor)));
-            val.style.fontSize = valPx + 'px';
+            if (w.type === "clock") {
+                var cw = w.w || 195;
+                var showSec = (typeof w.show_seconds === "undefined") ? true : !!w.show_seconds;
+                var hasExtra = !!(w.custom_title || w.show_date);
+                var hFactor = hasExtra ? 0.48 : 0.62;
+                var wFactor = showSec ? 0.21 : 0.30;
+                var clockPx = Math.max(20, Math.min(420, Math.min(Math.round(h * hFactor), Math.round(cw * wFactor))));
+                val.style.fontSize = clockPx + 'px';
+            } else {
+                var factor = (w.type === "launcher") ? 0.25 : ((w.type === "network") ? 0.22 : 0.30);
+                var valPx = Math.max(15, Math.min(360, Math.round(h * factor)));
+                val.style.fontSize = valPx + 'px';
+            }
+        }
+        var clockDateEl = card.querySelector('.clock-date');
+        if (clockDateEl) {
+            var dtPx = Math.max(12, Math.min(160, Math.round(h * 0.20)));
+            clockDateEl.style.fontSize = dtPx + 'px';
+        }
+        if (batSub) {
+            var subPx = Math.max(10, Math.min(120, Math.round(h * 0.10)));
+            batSub.style.fontSize = subPx + 'px';
         }
         if (track) {
-            var trPx = Math.max(11, Math.min(20, Math.round(h * 0.14)));
+            var trPx = Math.max(11, Math.min(160, Math.round(h * 0.14)));
             track.style.fontSize = trPx + 'px';
         }
         if (btns && btns.length > 0) {
-            var btnPx = Math.max(12, Math.min(26, Math.round(h * 0.20)));
+            var btnPx = Math.max(12, Math.min(180, Math.round(h * 0.20)));
             for (var i = 0; i < btns.length; i++) {
                 btns[i].style.fontSize = btnPx + 'px';
             }
@@ -1039,14 +2124,36 @@
             cpuVals: [], cpuBars: [],
             ramVals: [], ramBars: [],
             diskVals: [], diskBars: [],
-            uptimeVals: [], spotVals: []
+            uptimeVals: [], spotVals: [],
+            batCards: [], batVals: [], batSubs: [], batBars: [],
+            tempVals: [], tempBars: [],
+            netVals: []
         };
-        lastMetrics = { cpu: -1, ram: -1, disk: -1, uptime: "", spotify: "" };
+        lastMetrics = { cpu: -1, ram: -1, disk: -1, uptime: "", spotify: "", batKey: "", tempKey: "", netKey: "" };
 
         var dashboard = document.getElementById('dashboard');
         dashboard.innerHTML = '';
 
-        var anchorData = null;
+        var maxPage = 0;
+        for (var pCheck = 0; pCheck < widgets.length; pCheck++) {
+            var wp = widgets[pCheck].page || 0;
+            if (widgets[pCheck].type !== "notify_anchor" && wp > maxPage) {
+                maxPage = wp;
+            }
+        }
+        totalPages = maxPage + 1;
+        if (currentPage >= totalPages) currentPage = 0;
+        pageLayers = [];
+        for (var pIdx = 0; pIdx < totalPages; pIdx++) {
+            var layer = document.createElement('div');
+            layer.className = 'page-layer';
+            layer.style.display = (pIdx === currentPage) ? 'block' : 'none';
+            dashboard.appendChild(layer);
+            pageLayers.push(layer);
+        }
+        renderPageSwitcher();
+
+        var pageAnchorsLocal = {};
         var clockElements = [];
 
         var defaultHeaders = {
@@ -1055,6 +2162,9 @@
             ram: "👁 ВЕРА RAM",
             disk: "💎 КАЗНА DISK",
             uptime: "⏳ ЭПОХА ПК",
+            battery: "🔋 СИЛА БАТАРЕИ",
+            temp: "🌡️ ЖАР СИСТЕМЫ",
+            network: "🌐 ПОТОК СЕТИ",
             spotify: "🎵 ПЕСНЬ SPOTIFY",
             volume: "🔊 ГЛАС СИСТЕМЫ",
             launcher: "🔮 ПРИЗВАТЬ"
@@ -1068,22 +2178,35 @@
 
         widgets.forEach(function(w) {
             if (w.type === "notify_anchor") {
-                anchorData = w;
+                pageAnchorsLocal[w.page || 0] = w;
                 return;
             }
 
+            var targetLayer = pageLayers[w.page || 0] || pageLayers[0] || dashboard;
             var card = document.createElement('div');
             card.style.left = w.x + 'px';
             card.style.top = w.y + 'px';
 
             if (w.type === "clock") {
                 card.className = 'cult-card card-clock';
-                card.innerHTML = 
-                    '<div class="card-header" data-wtype="clock">' + getHeaderTitle("clock") + '</div>' +
-                    '<div class="card-value clock-val">--:--:--</div>';
+                var showSec = (typeof w.show_seconds === "undefined") ? true : !!w.show_seconds;
+                var showDt = !!w.show_date;
+                var clkHtml = '';
+                if (w.custom_title) {
+                    clkHtml += '<div class="card-header" data-wtype="clock" data-custom-title="1">' + w.custom_title + '</div>';
+                }
+                clkHtml += '<div class="card-value clock-val">' + (showSec ? '--:--:--' : '--:--') + '</div>';
+                if (showDt) {
+                    clkHtml += '<div class="clock-date">--.--</div>';
+                }
+                card.innerHTML = clkHtml;
                 applyCardDimensions(card, w);
-                dashboard.appendChild(card);
-                clockElements.push(card.querySelector('.clock-val'));
+                targetLayer.appendChild(card);
+                clockElements.push({
+                    valEl: card.querySelector('.clock-val'),
+                    dateEl: card.querySelector('.clock-date'),
+                    showSec: showSec
+                });
             } 
             else if (w.type === "cpu") {
                 card.className = 'cult-card card-cpu';
@@ -1092,7 +2215,7 @@
                     '<div class="card-value cpu-val">0%</div>' +
                     '<div class="bar-track"><div class="bar-fill fill-cpu cpu-bar"></div></div>';
                 applyCardDimensions(card, w);
-                dashboard.appendChild(card);
+                targetLayer.appendChild(card);
                 domCache.cpuVals.push(card.querySelector('.cpu-val'));
                 domCache.cpuBars.push(card.querySelector('.cpu-bar'));
             } 
@@ -1103,7 +2226,7 @@
                     '<div class="card-value ram-val">0%</div>' +
                     '<div class="bar-track"><div class="bar-fill fill-ram ram-bar"></div></div>';
                 applyCardDimensions(card, w);
-                dashboard.appendChild(card);
+                targetLayer.appendChild(card);
                 domCache.ramVals.push(card.querySelector('.ram-val'));
                 domCache.ramBars.push(card.querySelector('.ram-bar'));
             }
@@ -1114,7 +2237,7 @@
                     '<div class="card-value disk-val">0%</div>' +
                     '<div class="bar-track"><div class="bar-fill fill-disk disk-bar"></div></div>';
                 applyCardDimensions(card, w);
-                dashboard.appendChild(card);
+                targetLayer.appendChild(card);
                 domCache.diskVals.push(card.querySelector('.disk-val'));
                 domCache.diskBars.push(card.querySelector('.disk-bar'));
             }
@@ -1124,8 +2247,42 @@
                     '<div class="card-header" data-wtype="uptime">' + getHeaderTitle("uptime") + '</div>' +
                     '<div class="card-value uptime-val">--</div>';
                 applyCardDimensions(card, w);
-                dashboard.appendChild(card);
+                targetLayer.appendChild(card);
                 domCache.uptimeVals.push(card.querySelector('.uptime-val'));
+            }
+            else if (w.type === "battery") {
+                card.className = 'cult-card card-battery';
+                card.innerHTML = 
+                    '<div class="card-header" data-wtype="battery">' + getHeaderTitle("battery") + '</div>' +
+                    '<div class="card-value bat-val">--%</div>' +
+                    '<div class="bat-sub bat-sub-val"></div>' +
+                    '<div class="bar-track"><div class="bar-fill fill-battery bat-bar"></div></div>';
+                applyCardDimensions(card, w);
+                targetLayer.appendChild(card);
+                domCache.batCards.push(card);
+                domCache.batVals.push(card.querySelector('.bat-val'));
+                domCache.batSubs.push(card.querySelector('.bat-sub-val'));
+                domCache.batBars.push(card.querySelector('.bat-bar'));
+            }
+            else if (w.type === "temp") {
+                card.className = 'cult-card card-temp';
+                card.innerHTML = 
+                    '<div class="card-header" data-wtype="temp">' + getHeaderTitle("temp") + '</div>' +
+                    '<div class="card-value temp-val">--°C</div>' +
+                    '<div class="bar-track"><div class="bar-fill fill-temp temp-bar"></div></div>';
+                applyCardDimensions(card, w);
+                targetLayer.appendChild(card);
+                domCache.tempVals.push(card.querySelector('.temp-val'));
+                domCache.tempBars.push(card.querySelector('.temp-bar'));
+            }
+            else if (w.type === "network") {
+                card.className = 'cult-card card-network';
+                card.innerHTML = 
+                    '<div class="card-header" data-wtype="network">' + getHeaderTitle("network") + '</div>' +
+                    '<div class="card-value net-val">↓ 0.0  ↑ 0.0</div>';
+                applyCardDimensions(card, w);
+                targetLayer.appendChild(card);
+                domCache.netVals.push(card.querySelector('.net-val'));
             }
             else if (w.type === "spotify") {
                 card.className = 'cult-card card-spotify';
@@ -1133,12 +2290,12 @@
                     '<div class="card-header" data-wtype="spotify">' + getHeaderTitle("spotify") + '</div>' +
                     '<div class="spotify-track spotify-val">Ожидание...</div>' +
                     '<div class="media-row">' +
-                        '<div class="mini-btn spotify-btn" onclick="sendMedia(\'prev\')">⏮</div>' +
-                        '<div class="mini-btn spotify-btn" onclick="sendMedia(\'play_pause\')">⏯</div>' +
-                        '<div class="mini-btn spotify-btn" onclick="sendMedia(\'next\')">⏭</div>' +
+                        '<div class="mini-btn spotify-btn" data-role="prev" onclick="sendMedia(\'prev\')">⏮</div>' +
+                        '<div class="mini-btn spotify-btn" data-role="play_pause" onclick="sendMedia(\'play_pause\')">⏯</div>' +
+                        '<div class="mini-btn spotify-btn" data-role="next" onclick="sendMedia(\'next\')">⏭</div>' +
                     '</div>';
                 applyCardDimensions(card, w);
-                dashboard.appendChild(card);
+                targetLayer.appendChild(card);
                 domCache.spotVals.push(card.querySelector('.spotify-val'));
             }
             else if (w.type === "volume") {
@@ -1146,12 +2303,12 @@
                 card.innerHTML = 
                     '<div class="card-header" data-wtype="volume">' + getHeaderTitle("volume") + '</div>' +
                     '<div class="media-row">' +
-                        '<div class="mini-btn vol-btn" onclick="sendMedia(\'vol_down\')">🔉 -</div>' +
-                        '<div class="mini-btn vol-btn" onclick="sendMedia(\'vol_mute\')">🔇</div>' +
-                        '<div class="mini-btn vol-btn" onclick="sendMedia(\'vol_up\')">🔊 +</div>' +
+                        '<div class="mini-btn vol-btn" data-role="vol_down" onclick="sendMedia(\'vol_down\')">🔉 -</div>' +
+                        '<div class="mini-btn vol-btn" data-role="vol_mute" onclick="sendMedia(\'vol_mute\')">🔇</div>' +
+                        '<div class="mini-btn vol-btn" data-role="vol_up" onclick="sendMedia(\'vol_up\')">🔊 +</div>' +
                     '</div>';
                 applyCardDimensions(card, w);
-                dashboard.appendChild(card);
+                targetLayer.appendChild(card);
             }
             else if (w.type === "launcher") {
                 card.className = 'cult-card card-launcher';
@@ -1165,7 +2322,7 @@
                         socket.send(JSON.stringify({ action: "launch", id: w.id }));
                     }
                 };
-                dashboard.appendChild(card);
+                targetLayer.appendChild(card);
             }
             else if (w.type === "image" && w.file) {
                 card.className = 'cult-card card-image';
@@ -1175,18 +2332,42 @@
                 var img = document.createElement('img');
                 img.src = "http://" + currentPcIp + ":8888/cult_media/" + encodeURIComponent(w.file) + "?t=" + Date.now();
                 card.appendChild(img);
-                dashboard.appendChild(card);
+                targetLayer.appendChild(card);
+            }
+
+            if (w.custom_title && w.type !== "clock") {
+                var hdrEl = card.querySelector('.card-header');
+                if (hdrEl) {
+                    hdrEl.innerText = w.custom_title;
+                    hdrEl.setAttribute('data-custom-title', '1');
+                }
+            }
+            if (w.custom_bg) {
+                card.style.backgroundColor = w.custom_bg;
+            }
+            if (w.custom_color) {
+                card.style.borderColor = w.custom_color;
+                var cHdr = card.querySelector('.card-header');
+                if (cHdr) cHdr.style.color = w.custom_color;
+                var cFill = card.querySelector('.bar-fill');
+                if (cFill) cFill.style.backgroundColor = w.custom_color;
+                var cDate = card.querySelector('.clock-date');
+                if (cDate) cDate.style.color = w.custom_color;
             }
         });
 
         if (clockElements.length > 0) {
-            var lastClockStr = "";
+            var lastClockSec = "";
             function updateAllClocks() {
-                var timeStr = getFormattedTime();
-                if (timeStr !== lastClockStr) {
-                    lastClockStr = timeStr;
+                var timeFull = getFormattedTime();
+                if (timeFull !== lastClockSec) {
+                    lastClockSec = timeFull;
+                    var timeShort = timeFull.slice(0, 5);
+                    var dateStr = getFormattedDate();
                     for (var c = 0; c < clockElements.length; c++) {
-                        clockElements[c].innerText = timeStr;
+                        var ce = clockElements[c];
+                        if (ce.valEl) ce.valEl.innerText = ce.showSec ? timeFull : timeShort;
+                        if (ce.dateEl) ce.dateEl.innerText = dateStr;
                     }
                 }
             }
@@ -1194,22 +2375,152 @@
             activeTimers.push(setInterval(updateAllClocks, 1000));
         }
 
+        pageAnchors = pageAnchorsLocal;
         var overlay = document.createElement('div');
         overlay.id = 'notify-overlay';
-        if (anchorData) {
-            notifyBadgeSide = Math.min(anchorData.w, anchorData.h);
-            overlay.style.left = anchorData.x + 'px';
-            overlay.style.top = anchorData.y + 'px';
-            overlay.style.width = anchorData.w + 'px';
-            overlay.style.height = anchorData.h + 'px';
-        } else {
-            notifyBadgeSide = 90;
-            overlay.style.left = (canvasW - 105) + 'px';
-            overlay.style.top = '15px';
-            overlay.style.width = '90px';
-            overlay.style.height = '90px';
+        var curAnchor = pageAnchors[currentPage];
+        if (curAnchor) {
+            notifyBadgeSide = Math.min(curAnchor.w, curAnchor.h);
+            overlay.style.left = curAnchor.x + 'px';
+            overlay.style.top = curAnchor.y + 'px';
+            overlay.style.width = curAnchor.w + 'px';
+            overlay.style.height = curAnchor.h + 'px';
         }
         dashboard.appendChild(overlay);
+        updateThemeButtonLabels(currentTheme);
+    }
+
+    function switchPage(pageIdx) {
+        if (pageIdx < 0 || pageIdx >= totalPages) return;
+        currentPage = pageIdx;
+        for (var i = 0; i < pageLayers.length; i++) {
+            pageLayers[i].style.display = (i === currentPage) ? 'block' : 'none';
+        }
+        renderPageSwitcher();
+    }
+
+    var pageHideTimer = null;
+
+    function showPageSwitcherBrief() {
+        var sw = document.getElementById('page-switcher');
+        if (!sw || totalPages <= 1) return;
+        sw.className = 'visible';
+        if (pageHideTimer) clearTimeout(pageHideTimer);
+        pageHideTimer = setTimeout(function() {
+            sw.className = '';
+        }, 2000);
+    }
+
+    function renderPageSwitcher() {
+        var sw = document.getElementById('page-switcher');
+        if (!sw) return;
+        if (totalPages <= 1) {
+            sw.style.display = 'none';
+            sw.className = '';
+            sw.innerHTML = '';
+            return;
+        }
+        sw.style.display = 'block';
+        sw.innerHTML = '';
+        for (var i = 0; i < totalPages; i++) {
+            (function(idx) {
+                var dot = document.createElement('span');
+                dot.className = 'page-dot' + (idx === currentPage ? ' active' : '');
+                dot.onclick = function() {
+                    switchPage(idx);
+                };
+                sw.appendChild(dot);
+            })(i);
+        }
+        showPageSwitcherBrief();
+    }
+
+    (function initSwipeNavigation() {
+        var startX = 0;
+        var startY = 0;
+        var wrap = document.getElementById('dashboard-wrapper');
+        if (!wrap) return;
+        wrap.addEventListener('touchstart', function(e) {
+            if (e.touches && e.touches.length === 1) {
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+                if (totalPages > 1 && startY > (window.innerHeight - 48)) {
+                    showPageSwitcherBrief();
+                }
+            }
+        }, false);
+        wrap.addEventListener('touchend', function(e) {
+            if (totalPages <= 1 || !e.changedTouches || e.changedTouches.length !== 1) return;
+            var dx = e.changedTouches[0].clientX - startX;
+            var dy = e.changedTouches[0].clientY - startY;
+            if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                if (dx < 0 && currentPage + 1 < totalPages) {
+                    switchPage(currentPage + 1);
+                } else if (dx > 0 && currentPage - 1 >= 0) {
+                    switchPage(currentPage - 1);
+                }
+            }
+        }, false);
+    })();
+
+    function renderBattery(data) {
+        if (!data || typeof data.battery === "undefined" || domCache.batVals.length === 0) {
+            return;
+        }
+        var batPct = Math.round(data.battery);
+        var batPlug = !!data.battery_plugged;
+        var batSecs = data.battery_secs || -1;
+        var isMinimal = (currentTheme === 'twilight' || currentTheme === 'crimson' || currentTheme === 'eclipse');
+        var batKey = currentTheme + "|" + batPct + "|" + (batPlug ? "1" : "0") + "|" + Math.floor(batSecs / 60);
+        if (batKey === lastMetrics.batKey) {
+            return;
+        }
+        lastMetrics.batKey = batKey;
+
+        var valText = "";
+        var subText = "";
+        var barWidth = "100%";
+        var stateClass = "cult-card card-battery";
+
+        if (data.battery < 0) {
+            valText = isMinimal ? "AC" : "🔌 От сети";
+            subText = isMinimal ? "ПИТАНИЕ ОТ СЕТИ" : "Без батареи";
+            barWidth = "100%";
+            stateClass = "cult-card card-battery bat-ac";
+        } else if (batPlug) {
+            valText = isMinimal ? (batPct + "%") : ("⚡ " + batPct + "%");
+            subText = isMinimal ? ((batPct >= 99) ? "ЗАРЯЖЕН" : "ЗАРЯДКА") : ((batPct >= 99) ? "Заряжен" : "Зарядка");
+            barWidth = batPct + "%";
+            stateClass = "cult-card card-battery bat-charging";
+        } else if (batPct <= 15) {
+            valText = isMinimal ? ("! " + batPct + "%") : ("🪫 " + batPct + "%");
+            if (batSecs > 0) {
+                var lh = Math.floor(batSecs / 3600);
+                var lm = Math.floor((batSecs % 3600) / 60);
+                subText = (isMinimal ? "НИЗКИЙ • ~" : "Низкий! ~") + lh + "ч " + lm + "м";
+            } else {
+                subText = isMinimal ? "НИЗКИЙ ЗАРЯД" : "Низкий заряд!";
+            }
+            barWidth = batPct + "%";
+            stateClass = "cult-card card-battery bat-low";
+        } else {
+            valText = isMinimal ? (batPct + "%") : ("🔋 " + batPct + "%");
+            if (batSecs > 0) {
+                var rh = Math.floor(batSecs / 3600);
+                var rm = Math.floor((batSecs % 3600) / 60);
+                subText = "~" + rh + "ч " + rm + "м";
+            } else {
+                subText = isMinimal ? "ОТ БАТАРЕИ" : "От батареи";
+            }
+            barWidth = batPct + "%";
+        }
+
+        for (var b = 0; b < domCache.batVals.length; b++) {
+            domCache.batCards[b].className = stateClass;
+            domCache.batVals[b].innerText = valText;
+            domCache.batSubs[b].innerText = subText;
+            domCache.batBars[b].style.width = barWidth;
+        }
     }
 
     function updateTelemetry(data) {
@@ -1253,6 +2564,43 @@
                 domCache.spotVals[n].innerText = data.spotify;
             }
         }
+
+        if (typeof data.battery !== "undefined") {
+            lastBatData = data;
+            renderBattery(data);
+        }
+
+        if (domCache.tempVals.length > 0 && (typeof data.temp_cpu !== "undefined" || typeof data.temp_gpu !== "undefined")) {
+            var tc = (data.temp_cpu !== null && typeof data.temp_cpu !== "undefined") ? Math.round(data.temp_cpu) : null;
+            var tg = (data.temp_gpu !== null && typeof data.temp_gpu !== "undefined") ? Math.round(data.temp_gpu) : null;
+            var tKey = String(tc) + "|" + String(tg);
+            if (tKey !== lastMetrics.tempKey) {
+                lastMetrics.tempKey = tKey;
+                var tText = "—°C";
+                if (tc !== null && tg !== null) {
+                    tText = tc + "° / " + tg + "°";
+                } else if (tc !== null) {
+                    tText = "CPU " + tc + "°C";
+                } else if (tg !== null) {
+                    tText = "GPU " + tg + "°C";
+                }
+                var maxT = Math.max(tc || 0, tg || 0);
+                var barPct = Math.min(100, Math.max(0, maxT));
+                for (var t = 0; t < domCache.tempVals.length; t++) {
+                    domCache.tempVals[t].innerText = tText;
+                    domCache.tempBars[t].style.width = barPct + '%';
+                }
+            }
+        }
+
+        if (domCache.netVals.length > 0 && typeof data.net_text === "string") {
+            if (data.net_text !== lastMetrics.netKey) {
+                lastMetrics.netKey = data.net_text;
+                for (var nv = 0; nv < domCache.netVals.length; nv++) {
+                    domCache.netVals[nv].innerText = data.net_text;
+                }
+            }
+        }
     }
 
     function getFormattedTime() {
@@ -1264,6 +2612,28 @@
         if (m < 10) m = '0' + m;
         if (s < 10) s = '0' + s;
         return h + ':' + m + ':' + s;
+    }
+
+    function getFormattedDate() {
+        var now = new Date();
+        var d = now.getDate();
+        var mo = now.getMonth() + 1;
+        if (d < 10) d = '0' + d;
+        if (mo < 10) mo = '0' + mo;
+        return d + '.' + mo;
+    }
+
+    function getFormattedFullDate() {
+        var now = new Date();
+        var daysRu = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+        var daysEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        var dayName = (currentLang === 'en') ? daysEn[now.getDay()] : daysRu[now.getDay()];
+        var d = now.getDate();
+        var mo = now.getMonth() + 1;
+        var y = now.getFullYear();
+        if (d < 10) d = '0' + d;
+        if (mo < 10) mo = '0' + mo;
+        return dayName + ', ' + d + '.' + mo + '.' + y;
     }
 </script>
 </body>
